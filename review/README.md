@@ -8,12 +8,13 @@ to the actual publication date.
 
 ## Verify privacy and contact details
 
-- Support and privacy address: `jdkwyo@gmail.com`. The store metadata and the
+- Support and privacy address: `Support@rentals.jd2012.com`. The store metadata and the
   app link to the public support and privacy pages. Use the same published
   address for the release's Support and Privacy contacts; confirm the
   private App Review contact independently if it is intentionally different.
-  Check the live links and mail address before submitting. Never change
-  account/legal contacts that serve a different purpose.
+  Before publishing, verify that the address receives mail and that both live
+  links show it. Don’t publish or submit the address while mail routing is
+  unavailable. Never change account/legal contacts that serve a different purpose.
 - In App Store Connect, check the Privacy Policy URL and all data types against
   the shipping app, backend, integrations and logs. The redesigned flow stores
   a guest's name and age, so evaluate Name and Other Data Types (age),

@@ -12,6 +12,6 @@ test('App Store metadata and in-app public links lead to the matching contact pa
     assert.equal(url.pathname,'/'+slug+'.html');
     assert.ok(mobile.includes("openPage('"+slug+"')"));
     const page=await readFile('site'+url.pathname,'utf8');
-    assert.deepEqual([...page.matchAll(/href="mailto:([^"]+)"[^>]*>([^<]+)/g)].map(m=>m.slice(1)),[['jdkwyo@gmail.com','jdkwyo@gmail.com']]);
+    assert.deepEqual([...page.matchAll(/href="mailto:([^"]+)"[^>]*>([^<]+)/g)].map(m=>m.slice(1)),[['Support@rentals.jd2012.com','Support@rentals.jd2012.com']]);
   }
 });
