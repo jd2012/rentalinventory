@@ -1,6 +1,11 @@
 /** Shared API for the website and Expo apps. Existing text IDs and status values remain stable. */
 class ApiError extends Error { constructor(message, status=400) { super(message); this.status=status; } }
 const statuses = ['ACTIVE','REPAIR','RETIRED','LOST'];
+const REVIEW_SHOP='app-review';
+const REVIEW_RESORT='apple-review';
+function reviewEnabled(env) {
+  return !!(env.REVIEW_DB && typeof env.REVIEW_SHOP_PIN==='string' && env.REVIEW_SHOP_PIN.trim());
+}
 const types = ['Ski','Snowboard','Boot','Pole','Helmet','Other'];
 function str(value, name, max=120, required=true) {
   if (value != null && typeof value !== 'string') throw new ApiError(`${name} must be text.`);
@@ -23,7 +28,7 @@ async function equalSecret(a,b) {
 async function auth(req,env,admin=false) {
   const token=(req.headers.get(admin?'x-admin-token':'authorization') || '').replace(/^Bearer\s+/i,'').trim();
   if (!token) throw new ApiError(admin?'Administrator access required.':'PIN rejected.',admin?403:401);
-  const shopKeys={'mountain-village':'MOUNTAIN_VILLAGE_PIN','canyons-village':'CANYONS_VILLAGE_PIN'};
+  const shopKeys={'mountain-village':'MOUNTAIN_VILLAGE_PIN','canyons-village':'CANYONS_VILLAGE_PIN',[REVIEW_SHOP]:'REVIEW_SHOP_PIN'};
   const binding=shopKeys[req.headers.get('x-shop-id')];
   if(!admin && !binding) throw new ApiError('Select your resort and shop before continuing.');
   const key=admin ? env.ADMIN_TOKEN : env[binding];
@@ -62,7 +67,15 @@ async function saveInventory(env,b,createOnly=false) {
 function integer(v,fallback,max) { const n=v==null?fallback:Number(v); if(!Number.isInteger(n)||n<0||n>max) throw new ApiError('Invalid pagination.'); return n; }
 async function api(req,env,path,b) {
   if(path==='/api/health') { if(req.headers.has('authorization')) await auth(req,env); return {ok:true}; }
-  if(path==='/api/locations') return {resorts:await rows(env,'SELECT resort_id AS id,name FROM resorts'),shops:await rows(env,'SELECT shop_id AS id,resort_id AS resortId,name FROM shops ORDER BY name DESC')};
+  if(path==='/api/locations') {
+    const resorts=await rows(env,'SELECT resort_id AS id,name FROM resorts');
+    const shops=await rows(env,'SELECT shop_id AS id,resort_id AS resortId,name FROM shops ORDER BY name DESC');
+    if(reviewEnabled(env)) {
+      resorts.push({id:REVIEW_RESORT,name:'App Review Demo'});
+      shops.push({id:REVIEW_SHOP,resortId:REVIEW_RESORT,name:'App Review Demo Shop'});
+    }
+    return {resorts,shops};
+  }
   await auth(req,env);
   if(path.startsWith('/api/admin/')) await auth(req,env,true);
   if(!path.startsWith('/api/admin/') && !path.startsWith('/api/export')) {
@@ -219,6 +232,14 @@ export default {
         const raw=await req.text(); if(raw.length>32768) throw new ApiError('Request too large.',413);
         try { b=JSON.parse(raw); } catch { throw new ApiError('Invalid JSON.'); }
         if(!b || Array.isArray(b) || typeof b!=='object') throw new ApiError('JSON object required.');
+      }
+      if(req.headers.get('x-shop-id')===REVIEW_SHOP && url.pathname!=='/api/locations') {
+        if(!reviewEnabled(env)) throw new ApiError('Review shop is not available.',404);
+        if(url.pathname.startsWith('/api/admin') || url.pathname.startsWith('/api/export')) {
+          throw new ApiError('Review accounts cannot access administration or exports.',403);
+        }
+        // Deliberately do not pass the production database, PINs or admin credentials.
+        env={DB:env.REVIEW_DB,REVIEW_SHOP_PIN:env.REVIEW_SHOP_PIN,SHOP_TIME_ZONE:env.SHOP_TIME_ZONE};
       }
       const data=await api(req,env,url.pathname,b);
       if(['/api/export.csv','/api/export'].includes(url.pathname)) {

@@ -9,7 +9,7 @@
       "en-US": {
         "title": "Rental Inventory",
         "subtitle": "Rental equipment tracker",
-        "description": "Rental Inventory helps rental-shop staff manage equipment checkouts and returns.\n\nChoose your resort and shop, then connect with your shop PIN. Scan guest passes and equipment barcodes, confirm checkout details, and set return dates.\n\nScan equipment or a guest pass to view rental history and select the items being returned. Look up equipment status and due dates, enter barcodes manually when needed, and use the scanner flashlight in low light.\n\nAn existing participating rental shop and valid shop PIN are required.",
+        "description": "Rental Inventory helps rental-shop staff manage equipment checkouts and returns.\n\nChoose your resort and shop, then connect with your shop PIN. Start a pending rental with the guest’s name, age, and due date. Scan a guest pass when available. Staff at the same shop can open the pending rental on another device, add equipment, and confirm checkout.\n\nScan equipment or a guest pass to view rental history and select the items being returned. Look up equipment status and due dates, enter barcodes manually when needed, and use the scanner flashlight in low light.\n\nAn existing participating rental shop and valid shop PIN are required.",
         "keywords": [
           "rental",
           "inventory",
