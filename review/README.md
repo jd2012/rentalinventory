@@ -8,7 +8,7 @@ to the actual publication date.
 
 ## Verify privacy and contact details
 
-- Support and privacy address: `Support@rentals.jd2012.com`. The store metadata and the
+- Support and privacy address: `Support@rentals.jd2012.work`. The store metadata and the
   app link to the public support and privacy pages. Use the same published
   address for the release's Support and Privacy contacts; confirm the
   private App Review contact independently if it is intentionally different.
