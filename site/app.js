@@ -649,7 +649,7 @@ function init(){
       var row=renderItemRow(i.gearId,[i.gearType,i.size].filter(Boolean).join(' • '),i.status,i.status==='ACTIVE'?'good':'warn');
       var check=document.createElement('input'); check.type='checkbox';check.checked=selected.has(i.gearId);check.setAttribute('aria-label','Select '+i.gearId);
       check.onchange=()=>{if(check.checked) selected.set(i.gearId,i); else selected.delete(i.gearId); selectionCount();}; row.prepend(check);
-      row.appendChild(button('Print label',()=>printLabels([i],'single')));
+      row.appendChild(button('Print label',()=>printLabels([i],$('labelMode').value)));
       row.appendChild(button('Add to sheet',()=>{selected.set(i.gearId,i);check.checked=true;selectionCount();}));
       $('inventoryRows').appendChild(row);
     });
@@ -659,7 +659,7 @@ function init(){
   function selectionCount(){ $('selectedCount').textContent=selected.size+' selected'; }
   async function printLabels(records,mode){
     if(!records.length) throw new Error('Select at least one item.');
-    var offset=Number($('labelOffset').value);
+    var offset=mode==='sheet'?Number($('labelOffset').value):0;
     if(!Number.isInteger(offset)||offset<0||offset>29) throw new Error('Check skipped positions.');
     window.RentalLabels.preview(Array.from(new Map(records.map(i=>[i.gearId,i])).values()),{mode,copies:1,offset:mode==='single'?0:offset});
   }
@@ -717,8 +717,9 @@ function init(){
     $('inventoryPrev').onclick=()=>{inventoryOffset-=50;loadInventory().catch(showError);};$('inventoryNext').onclick=()=>{inventoryOffset+=50;loadInventory().catch(showError);};
     $('selectPage').onclick=()=>{inventoryPage.forEach(i=>selected.set(i.gearId,i));selectionCount();loadInventory().catch(showError);};
     $('clearSelection').onclick=()=>{selected.clear();selectionCount();loadInventory().catch(showError);};
-    $('printSelected').onclick=()=>printLabels(Array.from(selected.values()),'sheet').catch(showError);
-    $('printAll').onclick=async()=>{try{var all=[],offset=0,r;do{r=await api('/api/inventory/search',{q:$('inventoryQuery').value,offset,limit:200});all.push(...r.items);offset+=200;if(all.length>3000)throw new Error('Narrow the search to 3,000 items or fewer.');}while(r.hasMore);await printLabels(all,'sheet');}catch(e){showError(e);}};
+    $('labelMode').onchange=()=>{$('labelOffsetWrap').hidden=$('labelMode').value!=='sheet';};
+    $('printSelected').onclick=()=>printLabels(Array.from(selected.values()),$('labelMode').value).catch(showError);
+    $('printAll').onclick=async()=>{try{var all=[],offset=0,r;do{r=await api('/api/inventory/search',{q:$('inventoryQuery').value,offset,limit:200});all.push(...r.items);offset+=200;if(all.length>3000)throw new Error('Narrow the search to 3,000 items or fewer.');}while(r.hasMore);await printLabels(all,$('labelMode').value);}catch(e){showError(e);}};
     $('adminLogin').onsubmit=async e=>{e.preventDefault();adminToken=$('adminKey').value;$('adminKey').value='';adminOffset=0;try{await loadRecords();setStatus('Database unlocked');}catch(e){showError(e);}};
     $('adminLock').onclick=()=>{adminToken='';$('adminContent').hidden=true;$('adminRecords').replaceChildren();$('recordEditor').hidden=true;editing=null;setStatus('Database locked');};
     $('adminTable').onchange=()=>{adminOffset=0;$('recordEditor').hidden=true;loadRecords().catch(showError);};

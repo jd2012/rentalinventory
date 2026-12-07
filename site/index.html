@@ -189,10 +189,11 @@
         <div id="inventoryRows" class="list"></div><button id="inventoryPrev">Previous</button><button id="inventoryNext">Next</button>
         <p id="selectedCount" aria-live="polite">0 selected</p>
         <button id="selectPage">Select this page</button><button id="clearSelection">Clear selection</button>
-<p>Select different items below, then print one label per item. Sheets hold 30 labels; extra items continue on the next page.</p>
-        <label>Skip used labels (0–29) <input id="labelOffset" type="number" min="0" max="29" value="0"></label>
+<p>Print one label per selected inventory item. Choose the format matching the loaded media.</p>
+        <label>Printer / label format <select id="labelMode"><option value="zebra125">Zebra GK420t — 2 × 1.25 in roll</option><option value="zebra100">Zebra GK420t — 2 × 1 in roll</option><option value="single">Individual — 3 × 1 in</option><option value="sheet">US Letter — 30 labels</option></select></label>
+        <label id="labelOffsetWrap" hidden>Skip used labels (0–29) <input id="labelOffset" type="number" min="0" max="29" value="0"></label>
         <button id="printSelected" class="primary">Print selected barcodes</button><button id="printAll">Print all matching barcodes</button>
-        <p>Sheets: US Letter, 30 labels (3 × 10), 2⅝ × 1 inch. Individual labels: 3 × 1 inch. Print at 100% scale with headers/footers off. Preview before printing.</p>
+        <p>Zebra: select ZDesigner GK420t in the print dialog, match the paper size, use 100% scale and turn headers/footers off. Sheet mode retains 30 labels per US Letter page (2⅝ × 1 inch). Preview and test one label before a batch.</p>
       </div></div></section>
     <section id="tab-admin" class="panel"><div class="card">
       <h2>Database administration</h2><p>Authorized administrators can browse every record. Checkout and return actions preserve assignment history.</p>
