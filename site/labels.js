@@ -12,16 +12,19 @@
       const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
       if(!/^[\x20-\x7E]+$/.test(item.gearId)) throw new Error('Code 128 labels require printable ASCII: '+item.gearId);
       window.JsBarcode(svg,item.gearId,{format:'CODE128',width:2,height:45,fontSize:13,margin:20,displayValue:false});
-      // Keep narrow bars >= 0.19 mm at the selected label width.
-      const units=Number(svg.getAttribute('width'))/2;
-      if((zebra?44:options.mode==='single'?71:61)/units<(zebra?0.25:0.19)) throw new Error('Barcode too long for this label size: '+item.gearId);
+      const w=parseFloat(svg.getAttribute('width')), units=w/2;
       if(zebra){
-        const w=Number(svg.getAttribute('width')), h=Number(svg.getAttribute('height'));
+        // A 2-inch label with 0.08-inch side padding has 1.84 inches available.
+        // Reserve another 0.04 inches for print alignment and keep the quiet zones.
+        const dpi=203, usableInches=1.80;
+        const dots=Math.floor(usableInches*dpi/units);
+        if(dots<2) throw new Error('Barcode too long for this label size: '+item.gearId);
+        const h=parseFloat(svg.getAttribute('height'));
         svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
         svg.setAttribute('preserveAspectRatio','none');
-        // Integer printer dots per barcode module at 203 dpi; preserve quiet zones.
-        const dots=Math.floor(44/25.4*203/units);
-        svg.style.width=(units*dots/203)+'in';
+        svg.style.width=(units*dots/dpi)+'in';
+      }else if((options.mode==='single'?71:61)/units<0.19){
+        throw new Error('Barcode too long for this label size: '+item.gearId);
       }
       return svg;
     });
