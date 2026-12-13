@@ -87,6 +87,21 @@ test('browser checkout, persisted due date, return, inventory/admin, individual 
  await page.locator('#pendingFinish').getByRole('button',{name:'Finish rental'}).click();
  await page.getByText('Rental activated',{exact:true}).waitFor();
  assert.equal((await db.prepare("SELECT due_date FROM rentals WHERE guest_name='Browser Guest'").first()).due_date,'2099-02-02');
+ for (const width of [320, 768, 1440]) {
+  await page.setViewportSize({width, height: 900});
+  for (const label of ['Dashboard', 'New rental', 'Pending rentals', 'Check Out', 'Return', 'Lookup', 'Inventory & labels', 'Database']) {
+   const tab = page.getByRole('navigation', {name: 'Rental operations'}).getByRole('button', {name: label, exact: true});
+   assert.ok((await tab.boundingBox()).height >= 44, label + ' touch target');
+   await tab.click();
+   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, label + ' at ' + width);
+  }
+ }
+ await page.getByRole('button', {name: 'Change shop', exact: true}).focus();
+ await page.keyboard.press('Tab');
+ assert.equal(await page.getByRole('button', {name: 'Dashboard', exact: true}).evaluate(element => {
+  const style = getComputedStyle(element);
+  return style.outlineStyle === 'solid' && style.outlineWidth === '3px';
+ }), true);
  assert.deepEqual(errors,[]);
  await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'Inventory & labels',exact:true}).click();await page.screenshot({path:'test-results/mobile-web.png',fullPage:true});
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));if(mf)await mf.dispose();}

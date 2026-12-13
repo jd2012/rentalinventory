@@ -1,3 +1,4 @@
+import { control, palette } from '../theme';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -128,7 +129,7 @@ export function BarcodeScanner({
       <View style={styles.overlay}>
         <Text style={styles.title}>{title}</Text>
         <View style={styles.target} />
-        <Text style={styles.help}>
+        <Text style={styles.help} accessibilityLiveRegion="polite">
           {localStatus ||
             statusMessage ||
             (locked
@@ -147,7 +148,7 @@ export function BarcodeScanner({
           </Pressable>
         <Pressable accessibilityRole="button" disabled={locked} style={[styles.cancel, locked && styles.disabled]} onPress={openManualEntry}><Text style={styles.cancelText}>Type barcode</Text></Pressable>
         {onSearch && <Pressable accessibilityRole="button" disabled={locked} style={styles.cancel} onPress={onSearch}><Text style={styles.cancelText}>Inventory search</Text></Pressable>}
-        <Pressable style={styles.cancel} onPress={onCancel}><Text style={styles.cancelText}>Cancel</Text></Pressable>
+        <Pressable accessibilityRole="button" style={styles.cancel} onPress={onCancel}><Text style={styles.cancelText}>Cancel</Text></Pressable>
         </View>
       </View>
     </View>
@@ -155,23 +156,23 @@ export function BarcodeScanner({
 }
 
 const styles = StyleSheet.create({
-  manualRoot: { flex: 1, backgroundColor: '#f6f7f9' },
+  manualRoot: { flex: 1, backgroundColor: palette.canvas },
   manualPage: { flexGrow: 1, padding: 24, gap: 18, justifyContent: 'center' },
   manualTitle: { fontSize: 26, fontWeight: '700', textAlign: 'center' },
-  input: { backgroundColor: '#fff', color: '#111827', borderWidth: 1, borderColor: '#d1d5db', borderRadius: 12, padding: 16, fontSize: 22 },
-  actions: { gap: 12, alignItems: 'center' },
+  input: { backgroundColor: '#fff', color: palette.text, borderWidth: 1, borderColor: palette.border, borderRadius: control.radius, padding: 16, fontSize: 22 },
+  actions: { gap: 8, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', flexWrap: 'wrap' },
   disabled: { opacity: 0.5 },
   root: { flex: 1, backgroundColor: '#000' },
-  overlay: { flex: 1, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 64, paddingHorizontal: 24 },
+  overlay: { flex: 1, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, paddingHorizontal: 16, gap: 8 },
   title: { color: '#fff', fontSize: 24, fontWeight: '700', textAlign: 'center' },
-  target: { width: '88%', height: 180, borderWidth: 3, borderColor: '#fff', borderRadius: 18, backgroundColor: 'transparent' },
+  target: { width: '88%', maxHeight: 180, flexShrink: 1, aspectRatio: 2.2, borderWidth: 3, borderColor: '#fff', borderRadius: control.radius, backgroundColor: 'transparent' },
   help: { color: '#fff', fontSize: 16, textAlign: 'center' },
-  cancel: { backgroundColor: 'rgba(0,0,0,0.65)', paddingHorizontal: 28, paddingVertical: 14, borderRadius: 12 },
-  torchActive: { backgroundColor: '#2563eb' },
+  cancel: { backgroundColor: 'rgba(0,0,0,0.65)', paddingHorizontal: 12, paddingVertical: 10, minHeight: control.minHeight, justifyContent: 'center', borderRadius: control.radius },
+  torchActive: { backgroundColor: palette.primary },
   cancelText: { color: '#fff', fontSize: 17, fontWeight: '600' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 18 },
   message: { textAlign: 'center', fontSize: 17 },
-  button: { backgroundColor: '#111', borderRadius: 12, paddingHorizontal: 20, paddingVertical: 14 },
+  button: { backgroundColor: palette.primary, borderRadius: control.radius, paddingHorizontal: 20, paddingVertical: 14 },
   buttonText: { color: '#fff', fontWeight: '700' },
   link: { padding: 10 },
 });

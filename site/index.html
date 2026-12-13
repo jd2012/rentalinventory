@@ -6,14 +6,14 @@
   <title>Rental Inventory</title>
   <link rel="icon" type="image/png" href="./app-icon.png"/>
   <link rel="apple-touch-icon" href="./app-icon.png"/>
-  <link rel="stylesheet" href="./styles.css?v=9"/>
+  <link rel="stylesheet" href="./styles.css?v=10"/>
 </head>
 <body>
   <div id="locationModal" class="modal show" role="dialog" aria-modal="true" aria-labelledby="locationTitle">
     <div class="modal-card"><h1 id="locationTitle">Select a resort</h1><div id="locationChoices">Loading locations…</div><p><a href="./privacy.html">Privacy policy</a></p></div>
   </div>
   <header class="topbar">
-    <div>
+    <div class="identity">
       <div class="brand-title">Rental Inventory</div>
       <div id="selectedLocation" class="brand-sub">Choose your resort and shop</div><button id="changeShop" type="button">Change shop</button>
     </div>
@@ -34,12 +34,12 @@
   <main class="main">
     <section id="tab-dashboard" class="panel checkout-panel active">
       <h1>Overview</h1>
+      <div class="row"><button class="primary" id="overviewNew" hidden>New rental</button> <button id="overviewReturn">Return equipment</button></div>
       <dl class="overview-metrics">
         <div><dt>Items out</dt><dd id="overviewOut">—</dd></div>
         <div><dt>Due today</dt><dd id="overviewToday">—</dd></div>
         <div><dt>Due tomorrow</dt><dd id="overviewTomorrow">—</dd></div>
       </dl>
-      <div class="row"><button class="primary" id="overviewNew" hidden>New rental</button> <button id="overviewReturn">Return equipment</button></div>
       <section class="card overview-section">
         <h2>Inventory utilization</h2>
         <progress id="overviewUtilization" aria-label="Share of in-service equipment checked out" max="1" value="0"></progress>
@@ -283,18 +283,18 @@
   <script src="./labels.js"></script>
   <script src="./app.js?v=14"></script>
 <!-- PIN Modal -->
-<div id="pinModal" class="modal" role="dialog" aria-modal="true">
+<div id="pinModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
   <div class="modal-card">
-    <div class="modal-title">Enter Shop PIN</div>
+    <h2 id="pinTitle" class="modal-title">Enter shop PIN</h2>
     <div class="modal-body">
       <div class="hint" style="margin-top:0">This site connects to the shared rentals database. Enter the shop PIN to continue.</div>
-      <div style="display:flex; gap:10px; margin-top:10px; align-items:center">
-        <input id="pinInput" class="scan" type="password" placeholder="PIN" inputmode="numeric" style="flex:1"/>
+      <div class="scanrow">
+        <input id="pinInput" class="scan" type="password" placeholder="Shop PIN" aria-label="Shop PIN" inputmode="numeric"/>
         <button id="pinGo" class="primary">Unlock</button>
       </div>
-      <div id="pinErr" class="hint" style="margin-top:10px; color: var(--bad); display:none"></div>
+      <div id="pinErr" class="hint" role="alert" style="margin-top:10px; color: var(--danger); display:none"></div>
       <div class="hint" style="margin-top:10px">
-        If this keeps failing, the backend route may not be mapped. The app will auto-detect and use the worker URL when needed.
+        If you can’t sign in, check your connection and confirm your PIN with the shop lead.
       </div>
     </div>
   </div>
