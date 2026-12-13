@@ -1,0 +1,526 @@
+<div id="rental-design">
+  <header class="guide-header">
+    <div><span class="guide-label">Rental Inventory</span><h1>Style guide & checkout preview</h1></div>
+    <div class="layout-control" role="group" aria-label="Preview layout">
+      <button type="button" data-layout="desktop" aria-pressed="true">Desktop</button>
+      <button type="button" data-layout="mobile" aria-pressed="false">Mobile</button>
+    </div>
+  </header>
+  <p class="demo-note">Sample data only. Try equipment barcode <code>SK-0102</code> or <code>BT-0214</code>.</p>
+
+  <section class="preview" data-mode="desktop" aria-label="Interactive rental workflow">
+    <header class="product-header web-only">
+      <div><strong>Rental Inventory</strong><span>Park City · Mountain Village</span><button type="button" disabled>Change shop</button></div>
+      <span class="demo-label" id="preview-web-feedback" role="status">Connected</span>
+    </header>
+    <nav class="product-tabs web-only" aria-label="Rental operations">
+      <button type="button" data-go="dashboard">Dashboard</button>
+      <button type="button" data-go="new" aria-current="page">New rental</button>
+      <button type="button" data-go="pending">Pending rentals</button>
+      <button type="button" disabled>Check Out</button><button type="button" disabled>Return</button>
+      <button type="button" disabled>Lookup</button><button type="button" disabled>Inventory &amp; labels</button>
+      <button type="button" disabled>Database</button>
+    </nav>
+
+    <div class="preview-content">
+      <section data-view="dashboard" aria-labelledby="demo-overview-title" hidden>
+        <h2 id="demo-overview-title">Overview</h2>
+        <p class="mobile-only">Mountain Village<br>Park City</p>
+        <div class="dashboard-metrics">
+          <div><span>Items out</span><strong id="preview-out-count">0</strong></div>
+          <div><span>Due today</span><strong>0</strong></div>
+          <div><span>Due tomorrow</span><strong id="preview-due-count">0</strong></div>
+        </div>
+        <div class="actions"><button type="button" class="solid" data-go="new">New rental</button><button type="button" disabled>Return equipment</button></div>
+        <section class="dashboard-block"><h3>Inventory utilization</h3><p id="preview-stock-count">Checked out 0 · Available 4</p></section>
+        <section class="dashboard-block"><h3 class="web-only">Rental queue</h3><p>Past due rentals 0</p><button type="button" id="preview-dashboard-pending" data-go="pending">Pending rentals</button></section>
+      </section>
+
+      <section data-view="new" aria-labelledby="preview-new-title">
+        <h2 id="preview-new-title">New rental</h2>
+        <p class="mobile-only inline-feedback" data-status="new" role="status"></p>
+        <form id="preview-new" class="field-panel">
+          <label>Guest pass (optional)<input name="pass" maxlength="120" autocomplete="off"></label>
+          <button type="button" class="mobile-only" data-scan="pass">Scan guest pass</button>
+          <label>Guest name<input name="guest" maxlength="120" required autocomplete="off"></label>
+          <label class="web-only">Due back<input name="webDue" type="date"></label>
+          <label class="mobile-only">Due back (YYYY-MM-DD)<input name="phoneDue" maxlength="10" inputmode="numeric"></label>
+          <p class="quiet">Guest details become part of the rental record. <a class="web-only" href="https://rentals.jd2012.work/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
+          <div class="app-links mobile-only"><a href="https://rentals.jd2012.work/privacy" target="_blank" rel="noopener">Privacy policy</a><a href="https://rentals.jd2012.work/support" target="_blank" rel="noopener">Support</a></div>
+          <button class="solid" type="button" data-form-action>Save pending rental</button>
+        </form>
+        <button class="mobile-only screen-back" type="button" data-go="dashboard">Back to dashboard</button>
+      </section>
+
+      <section data-view="pending" aria-labelledby="preview-pending-title" hidden>
+        <h2 id="preview-pending-title">Pending rentals</h2>
+        <p class="mobile-only inline-feedback" data-status="pending" role="status"></p>
+        <button type="button" class="solid" data-go="new">New rental</button>
+        <ul class="rental-list" id="preview-rentals"></ul>
+        <div class="actions web-only"><button type="button" disabled>Previous</button><button type="button" disabled>Next</button></div>
+        <button class="mobile-only" id="preview-refresh" type="button">Refresh pending rentals</button>
+        <button class="mobile-only screen-back" type="button" data-go="dashboard">Back to dashboard</button>
+      </section>
+
+      <section data-view="equipment" aria-labelledby="preview-equipment-title" hidden>
+        <h2 id="preview-equipment-title">Equipment assignment</h2>
+        <p class="mobile-only inline-feedback" data-status="equipment" role="status"></p>
+        <p class="mobile-only" id="preview-equipment-guest"></p>
+        <form id="preview-equipment-form" class="field-panel">
+          <label>Equipment barcode<input name="barcode" maxlength="120" required autocomplete="off"></label>
+          <button class="solid" type="button" data-form-action>Add equipment</button>
+          <button class="mobile-only" type="button" data-scan="equipment">Scan equipment</button>
+        </form>
+        <p id="preview-equipment-error" class="error" role="alert"></p>
+        <h3 id="preview-assigned">Assigned equipment</h3>
+        <ul class="equipment-list" id="preview-equipment-list"></ul>
+        <div class="actions">
+          <button id="preview-review" type="button">Review checkout</button>
+          <button class="web-only" type="button" data-go="pending">Back to pending</button>
+          <button class="mobile-only" type="button" data-go="pending">Back to pending rentals</button>
+          <button id="preview-discard" type="button">Discard pending rental</button>
+        </div>
+        <button class="mobile-only screen-back" type="button" data-go="dashboard">Back to dashboard</button>
+      </section>
+
+      <section data-view="review" aria-labelledby="preview-review-title" hidden>
+        <h2 id="preview-review-title">Review checkout</h2>
+        <p class="mobile-only inline-feedback" data-status="review" role="status"></p>
+        <p id="preview-summary-guest"></p>
+        <ul class="review-gear" id="preview-review-gear"></ul>
+        <form id="preview-finish">
+          <label class="web-only">Due back<input name="webDue" type="date"></label>
+          <label class="mobile-only">Due back (YYYY-MM-DD)<input name="phoneDue" maxlength="10" inputmode="numeric"></label>
+          <button class="solid" type="button" data-form-action>Finish rental</button>
+        </form>
+        <button class="screen-back" type="button" data-go="equipment">Back to equipment</button>
+        <button class="mobile-only screen-back" type="button" data-go="dashboard">Back to dashboard</button>
+      </section>
+
+      <section data-view="scanner" aria-labelledby="preview-scanner-title" hidden>
+        <h2 id="preview-scanner-title">Scan equipment</h2>
+        <p class="quiet">Camera access is unavailable in this preview.</p>
+        <form id="preview-scan-form" hidden>
+          <label>Barcode<input name="barcode" maxlength="120" required autocomplete="off"></label>
+          <button type="button" class="solid" data-form-action>Use barcode</button>
+          <button type="button" id="preview-scanner-back">Back to scanner</button>
+        </form>
+        <button type="button" class="solid" id="preview-type-barcode">Type barcode</button>
+        <button type="button" class="screen-back" id="preview-scan-cancel">Cancel</button>
+      </section>
+    </div>
+    <footer class="web-only product-footer"><a href="https://rentals.jd2012.work/privacy" target="_blank" rel="noopener">Privacy policy</a> · <a href="https://rentals.jd2012.work/support" target="_blank" rel="noopener">Support</a></footer>
+  </section>
+
+  <dialog id="preview-discard-dialog" aria-labelledby="preview-discard-title">
+    <h3 id="preview-discard-title">Discard this pending rental?</h3>
+    <div class="actions"><button type="button" id="preview-keep">Cancel</button><button class="solid" type="button" id="preview-confirm-discard">Discard</button></div>
+  </dialog>
+
+  <details class="style-guide">
+    <summary>Style guide</summary>
+    <div class="guide-content">
+      <section aria-labelledby="guide-palette">
+        <h2 id="guide-palette">Palette</h2>
+        <ul class="swatches">
+          <li><span style="background:var(--ink)"></span><strong>Charcoal</strong><code>#111827</code><small>Text, primary actions</small></li>
+          <li><span style="background:var(--canvas)"></span><strong>Light gray</strong><code>#F6F7F9</code><small>Page background</small></li>
+          <li><span style="background:var(--paper)"></span><strong>White</strong><code>#FFFFFF</code><small>Forms, menus, surfaces</small></li>
+          <li><span style="background:var(--muted-ink)"></span><strong>Muted gray</strong><code>#6B7280</code><small>Secondary text</small></li>
+          <li><span style="background:var(--input-edge)"></span><strong>Border gray</strong><code>#D1D5DB</code><small>Dividers, control borders</small></li>
+        </ul>
+      </section>
+      <section aria-labelledby="guide-type">
+        <h2 id="guide-type">Type and spacing</h2>
+        <dl class="rules">
+          <div><dt>System sans-serif</dt><dd>28 px screen title, 18 px section title, 16 px body and inputs, 14 px labels and supporting text.</dd></div>
+          <div><dt>4 px spacing scale</dt><dd>8 px between related controls, 16 px within groups, 24 px between sections. Use 8 px corners and controls at least 44 px tall.</dd></div>
+        </dl>
+      </section>
+      <section aria-labelledby="guide-components">
+        <h2 id="guide-components">Components and states</h2>
+        <dl class="rules">
+          <div><dt>Buttons and fields</dt><dd>One charcoal action per screen, outlined secondary actions, visible field labels and a visible keyboard focus outline.</dd></div>
+          <div><dt><span class="flag pending">Pending</span> <span class="flag finished">Checked out</span> <span class="flag problem">Error</span></dt><dd>Use text for status. Use green for confirmation and red for errors. Keep an error next to the field or action that needs attention.</dd></div>
+          <div><dt>Desktop and mobile</dt><dd>Desktop keeps the website tabs and single-column forms. Mobile keeps separate screens and full-width actions. Both follow the current checkout sequence.</dd></div>
+        </dl>
+      </section>
+    </div>
+  </details>
+</div>
+
+<style>
+#rental-design {
+  --ink:#111827; --canvas:#f6f7f9; --paper:#fff; --muted-ink:#6b7280;
+  --input-edge:#d1d5db; --line:#e5e7eb; --green:#166534; --green-bg:#eaf5ed;
+  --red:#991b1b; --red-bg:#fef2f2; --focus:#2563eb;
+  --quarter:4px; --small:8px; --unit:16px; --section:24px; --corner:8px;
+  font:16px/1.5 system-ui,sans-serif; color-scheme:light;
+}
+#rental-design, #rental-design * { box-sizing:border-box; }
+#rental-design [hidden] { display:none !important; }
+#rental-design h1, #rental-design h2, #rental-design h3, #rental-design p { margin:0; }
+#rental-design .guide-header { display:flex; justify-content:space-between; align-items:end; flex-wrap:wrap; gap:var(--unit); margin-bottom:var(--unit); }
+#rental-design .guide-header h1 { font-size:22px; line-height:1.25; font-weight:700; }
+#rental-design .guide-label { display:block; font-size:14px; margin-bottom:var(--quarter); }
+#rental-design .layout-control { display:flex; gap:var(--quarter); }
+#rental-design button, #rental-design input, #rental-design select { font:inherit; min-height:44px; border:1px solid var(--input-edge); border-radius:var(--corner); color:var(--ink); background:var(--paper); }
+#rental-design button { padding:8px 14px; font-weight:650; }
+#rental-design button:hover:not(:disabled) { border-color:var(--ink); }
+#rental-design button:disabled { opacity:.5; }
+#rental-design button:focus-visible, #rental-design input:focus-visible, #rental-design select:focus-visible, #rental-design summary:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+#rental-design button.solid, #rental-design button[aria-pressed=true] { color:var(--paper); background:var(--ink); border-color:var(--ink); }
+#rental-design .preview { width:100%; color:var(--ink); background:var(--canvas); border:1px solid var(--line); border-radius:12px; overflow:hidden; container-type:inline-size; margin-inline:auto; }
+#rental-design .preview[data-mode=mobile] { max-width:390px; }
+#rental-design .product-header { display:flex; justify-content:space-between; align-items:center; gap:var(--small); background:var(--paper); padding:var(--unit) var(--section); border-bottom:1px solid var(--line); }
+#rental-design .product-header span { display:block; color:var(--muted-ink); font-size:14px; }
+#rental-design .demo-label { text-align:right; }
+#rental-design .demo-note { font-size:14px; margin:0 0 var(--unit); }
+#rental-design .preview[data-mode=mobile] .web-only, #rental-design .preview[data-mode=desktop] .mobile-only { display:none !important; }
+#rental-design .product-header button { margin-top:var(--quarter); }
+#rental-design .product-tabs { display:flex; gap:var(--quarter); flex-wrap:wrap; padding:var(--small) var(--unit); background:var(--paper); border-bottom:1px solid var(--line); }
+#rental-design .product-tabs button[aria-current=page] { background:var(--line); border-color:var(--ink); }
+#rental-design .preview-content { padding:var(--section); min-height:400px; min-width:0; }
+#rental-design .preview[data-mode=mobile] .preview-content { padding:var(--unit); padding-top:var(--section); }
+#rental-design .product-footer { background:var(--paper); border-top:1px solid var(--line); padding:var(--small) var(--section); font-size:14px; }
+#rental-design .preview a { color:#1d4ed8; }
+#rental-design .preview [data-view] > .screen-back { margin-top:var(--small); }
+#rental-design .inline-feedback:empty { display:none; }
+#rental-design .inline-feedback { padding:var(--small) 0; color:var(--muted-ink); }
+#rental-design .dashboard-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--small); margin:var(--unit) 0; }
+#rental-design .dashboard-metrics div, #rental-design .dashboard-block { padding:var(--small); background:var(--paper); border:1px solid var(--line); border-radius:var(--corner); }
+#rental-design .dashboard-metrics span, #rental-design .dashboard-metrics strong { display:block; }
+#rental-design .dashboard-metrics span { font-size:14px; }
+#rental-design .dashboard-block { margin-top:var(--unit); }
+#rental-design .dashboard-block button { margin-top:var(--small); }
+#rental-design .preview[data-mode=mobile] .preview-content button { width:100%; }
+#rental-design .preview[data-mode=mobile] .actions { display:grid; }
+#rental-design .app-links { display:flex; flex-wrap:wrap; justify-content:center; gap:var(--unit); }
+#rental-design .preview[data-mode=desktop] .field-panel { padding:var(--unit); background:var(--paper); border:1px solid var(--line); border-radius:var(--corner); }
+#rental-design .field-panel { margin-block:var(--unit); }
+#rental-design .preview[data-mode=mobile] [data-view=scanner] button { margin-top:var(--small); }
+#rental-design .review-gear { padding-left:20px; }
+#rental-design .preview[data-mode=mobile] .review-gear { padding-left:0; list-style:none; }
+#rental-design dialog { color:var(--ink); background:var(--paper); border:1px solid var(--input-edge); border-radius:var(--corner); padding:var(--section); }
+#rental-design dialog::backdrop { background:#11182766; }
+#rental-design .preview h2 { font-size:28px; line-height:1.2; margin-bottom:var(--unit); }
+#rental-design .preview h3 { font-size:18px; line-height:1.3; }
+#rental-design .preview form { display:grid; gap:var(--unit); max-width:520px; }
+#rental-design .preview label { display:block; font-size:14px; font-weight:650; min-width:0; }
+#rental-design .quiet { color:var(--muted-ink); font-size:14px; font-weight:400; }
+#rental-design input, #rental-design select { width:100%; padding:8px 12px; margin-top:var(--quarter); }
+#rental-design .actions { display:flex; flex-wrap:wrap; gap:var(--small); align-items:center; padding-top:var(--small); }
+#rental-design .rental-list, #rental-design .equipment-list { list-style:none; padding:var(--small) var(--unit); margin:var(--unit) 0; background:var(--paper); border:1px solid var(--line); border-radius:var(--corner); }
+#rental-design .preview[data-mode=mobile] .rental-list, #rental-design .preview[data-mode=mobile] .equipment-list { background:transparent; border:0; padding:0; }
+#rental-design .preview[data-mode=mobile] .rental-list li { display:grid; }
+#rental-design .rental-list li:last-child, #rental-design .equipment-list li:last-child { border-bottom:0; }
+#rental-design .rental-list li, #rental-design .equipment-list li { display:flex; align-items:center; justify-content:space-between; gap:var(--small); border-bottom:1px solid var(--input-edge); padding:var(--small) 0; min-width:0; overflow-wrap:anywhere; }
+
+#rental-design dt { font-weight:650; }
+#rental-design dd { margin:0; overflow-wrap:anywhere; }
+#rental-design .flag { display:inline-block; border-radius:var(--quarter); font-size:14px; padding:2px 8px; }
+#rental-design .pending { background:var(--line); color:var(--ink); }
+#rental-design .finished { background:var(--green-bg); color:var(--green); }
+#rental-design .problem { background:var(--red-bg); color:var(--red); }
+#rental-design .error:empty { display:none; }
+#rental-design .error { color:var(--red); font-size:14px; }
+#rental-design .style-guide { margin-top:var(--section); border-top:1px solid currentColor; padding-top:var(--small); }
+#rental-design .style-guide summary { font-weight:700; min-height:44px; display:list-item; align-content:center; }
+#rental-design .guide-content { display:grid; gap:var(--section); padding-block:var(--unit); }
+#rental-design .guide-content h2 { font-size:18px; margin-bottom:var(--small); }
+#rental-design .swatches { display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:var(--unit); padding:0; margin:0; list-style:none; }
+#rental-design .swatches li > * { display:block; }
+#rental-design .swatches li > span { min-height:32px; border:1px solid var(--input-edge); border-radius:var(--quarter); margin-bottom:var(--small); }
+#rental-design .swatches small { font-size:14px; }
+#rental-design .rules { display:grid; gap:var(--small); margin:0; }
+#rental-design .rules div { display:grid; grid-template-columns:minmax(135px,1fr) 2.8fr; gap:var(--unit); padding-block:var(--small); }
+@container (max-width:540px) {
+  #rental-design .product-header, #rental-design .preview-content, #rental-design .product-footer { padding:var(--unit); }
+}
+@media(max-width:480px) { #rental-design .rules div { grid-template-columns:1fr; gap:var(--quarter); } }
+</style>
+
+<script>
+(() => {
+  const root = document.getElementById('rental-design');
+  const find = selector => root.querySelector(selector);
+  const preview = find('.preview');
+  const newForm = find('#preview-new');
+  const gearForm = find('#preview-equipment-form');
+  const finishForm = find('#preview-finish');
+  const scanForm = find('#preview-scan-form');
+  const discard = find('#preview-discard-dialog');
+  const gearError = find('#preview-equipment-error');
+  const knownGear = ['SK-0102', 'BT-0214', 'HL-0060', 'SB-0048'];
+  const dateKey = value => [value.getFullYear(), String(value.getMonth()+1).padStart(2,'0'), String(value.getDate()).padStart(2,'0')].join('-');
+  const today = new Date();
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate()+1);
+  const defaultDue = dateKey(tomorrow);
+  const rentals = [
+    { guest:'Morgan Lee', pass:'PV-2801', due:defaultDue, gear:[] },
+    { guest:'Jamie Rivera', pass:'', due:defaultDue, gear:[] }
+  ];
+  const active = [];
+  let selected = null;
+  let step = 'new';
+  let scanner = '';
+  const mobile = () => preview.dataset.mode === 'mobile';
+
+  function dueField(form) { return form.elements[mobile() ? 'phoneDue' : 'webDue']; }
+  function setDue(form,value) {
+    form.elements.webDue.min = dateKey(today);
+    form.elements.webDue.value = value;
+    form.elements.phoneDue.value = value;
+  }
+
+  function feedback(message) {
+    find('#preview-web-feedback').textContent = message || 'Connected';
+    for (const line of root.querySelectorAll('[data-status]')) {
+      line.textContent = line.dataset.status === step && message ? message + '.' : '';
+    }
+  }
+
+  function show(next, message = '') {
+    step = next;
+    for (const view of root.querySelectorAll('[data-view]')) view.hidden = view.dataset.view !== step;
+    for (const button of root.querySelectorAll('.product-tabs [data-go]')) {
+      button.removeAttribute('aria-current');
+      const tab = ['equipment','review'].includes(step) ? 'pending' : step;
+      if (button.dataset.go === tab) button.setAttribute('aria-current','page');
+    }
+    gearError.textContent = '';
+    if (step === 'review') setDue(finishForm,selected.due);
+    feedback(message);
+    render();
+    if (step === 'new') newForm.elements.pass.focus();
+    if (step === 'equipment') gearForm.elements.barcode.focus();
+    if (step === 'review') dueField(finishForm).focus();
+    if (step === 'pending') find('[data-view=pending] > .solid').focus();
+  }
+
+  function action(label, handler) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.onclick = handler;
+    return button;
+  }
+
+  function render() {
+    const openers = find('#preview-rentals');
+    openers.replaceChildren();
+    for (const rental of rentals) {
+      const row = document.createElement('li');
+      const label = document.createElement('span');
+      label.textContent = rental.guest + ' · ' + rental.gear.length + (rental.gear.length === 1 ? ' item' : ' items');
+      const open = action(mobile() ? 'Open rental for ' + rental.guest : 'Open', () => {
+        selected = rental;
+        gearForm.reset();
+        show('equipment');
+      });
+      open.setAttribute('aria-label','Open rental for ' + rental.guest);
+      row.append(label,open);
+      openers.append(row);
+    }
+    if (!rentals.length) {
+      const row = document.createElement('li');
+      row.textContent = 'No pending rentals';
+      openers.append(row);
+    }
+    find('#preview-dashboard-pending').textContent = 'Pending rentals (' + rentals.length + ')';
+    const itemsOut = active.reduce((total,rental) => total + rental.gear.length,0);
+    find('#preview-out-count').textContent = itemsOut;
+    find('#preview-due-count').textContent = active.filter(rental => rental.due === defaultDue).length;
+    find('#preview-stock-count').textContent = 'Checked out ' + itemsOut + ' · Available ' + (knownGear.length-itemsOut);
+    if (!selected) return;
+
+    find('#preview-equipment-title').textContent = mobile() ? 'Equipment assignment' : selected.guest + ' · Equipment assignment';
+    find('#preview-equipment-guest').textContent = selected.guest;
+    find('#preview-assigned').textContent = mobile() ? 'Assigned equipment ('+selected.gear.length+')' : 'Assigned equipment';
+    find('#preview-summary-guest').textContent = selected.guest + ' · ' + selected.gear.length + (selected.gear.length === 1 ? ' item' : ' items');
+    const list = find('#preview-equipment-list');
+    const review = find('#preview-review-gear');
+    list.replaceChildren();
+    review.replaceChildren();
+    for (const code of selected.gear) {
+      const item = document.createElement('li');
+      const remove = action(mobile() ? 'Remove ' + code : 'Remove', () => {
+        selected.gear = selected.gear.filter(value => value !== code);
+        render();
+        feedback('Equipment removed');
+        gearForm.elements.barcode.focus();
+      });
+      remove.setAttribute('aria-label','Remove '+code);
+      if (!mobile()) item.append(document.createTextNode(code));
+      item.append(remove);
+      list.append(item);
+      const summary = document.createElement('li');
+      summary.textContent = code;
+      review.append(summary);
+    }
+    if (!selected.gear.length && !mobile()) {
+      const empty = document.createElement('li');
+      empty.textContent = 'No equipment assigned';
+      list.append(empty);
+    }
+    const checkout = find('#preview-review');
+    checkout.disabled = !mobile() && !selected.gear.length;
+    checkout.classList.toggle('solid',!mobile());
+  }
+
+  function bindForm(form, submit) {
+    const run = () => { if (form.reportValidity()) submit(); };
+    form.querySelector('[data-form-action]').onclick = run;
+    form.onsubmit = event => { event.preventDefault(); run(); };
+    form.onkeydown = event => {
+      if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+        event.preventDefault();
+        run();
+      }
+    };
+  }
+
+  function validDate(form) {
+    const field = dueField(form);
+    const code = field.value;
+    const parsed = new Date(code+'T12:00:00');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(code) || Number.isNaN(parsed.getTime()) || dateKey(parsed)!==code || code<dateKey(today)) {
+      field.setCustomValidity('Enter a valid due date on or after today.');
+      field.reportValidity();
+      return false;
+    }
+    return true;
+  }
+
+  for (const form of [newForm,finishForm]) {
+    setDue(form,defaultDue);
+    for (const field of [form.elements.webDue,form.elements.phoneDue]) field.oninput = () => field.setCustomValidity('');
+  }
+
+  function syncMobileControls() {
+    const save = newForm.querySelector('[data-form-action]');
+    save.disabled = mobile() && (!newForm.elements.guest.value.trim() || !dueField(newForm).value);
+    const add = gearForm.querySelector('[data-form-action]');
+    add.disabled = mobile() && !gearForm.elements.barcode.value.trim();
+    finishForm.querySelector('[data-form-action]').disabled = mobile() && !dueField(finishForm).value;
+  }
+  for (const form of [newForm,gearForm,finishForm]) form.addEventListener('input',syncMobileControls);
+
+  for (const control of root.querySelectorAll('[data-layout]')) control.onclick = () => {
+    const dates = [newForm,finishForm].map(form => dueField(form).value);
+    preview.dataset.mode = control.dataset.layout;
+    for (const [index,form] of [newForm,finishForm].entries()) {
+      dueField(form).value = dates[index];
+      dueField(form).setCustomValidity('');
+    }
+    for (const choice of root.querySelectorAll('[data-layout]')) choice.setAttribute('aria-pressed',String(choice === control));
+    if (!mobile() && step === 'scanner') show(scanner === 'pass' ? 'new' : 'equipment');
+    render();
+    syncMobileControls();
+  };
+  for (const button of root.querySelectorAll('[data-go]')) button.onclick = () => {
+    if (button.dataset.go === 'new' && step !== 'new') {
+      newForm.reset();
+      setDue(newForm,defaultDue);
+      syncMobileControls();
+    }
+    show(button.dataset.go);
+  };
+  find('#preview-refresh').onclick = () => { render(); feedback('Pending rentals refreshed'); };
+  find('#preview-review').onclick = () => {
+    if (selected?.gear.length) show('review');
+    else gearError.textContent = 'Add equipment before checkout.';
+  };
+
+  newForm.elements.guest.oninput = () => newForm.elements.guest.setCustomValidity('');
+  bindForm(newForm,() => {
+    const guest = newForm.elements.guest.value.trim();
+    if (!guest) {
+      newForm.elements.guest.setCustomValidity('Enter the guest name.');
+      newForm.elements.guest.reportValidity();
+      return;
+    }
+    if (!validDate(newForm)) return;
+    rentals.unshift({ guest, pass:newForm.elements.pass.value.trim(), due:dueField(newForm).value, gear:[] });
+    selected = null;
+    newForm.reset();
+    setDue(newForm,defaultDue);
+    show('pending','Pending rental saved');
+  });
+
+  bindForm(gearForm,() => {
+    const code = gearForm.elements.barcode.value.trim();
+    if (!knownGear.includes(code)) {
+      gearError.textContent = 'Register this equipment in inventory before checkout.';
+      return;
+    }
+    if (selected.gear.includes(code)) {
+      gearError.textContent = 'That item is already on this rental.';
+      return;
+    }
+    if (active.some(rental => rental.gear.includes(code))) {
+      gearError.textContent = 'Equipment is already checked out.';
+      return;
+    }
+    selected.gear.push(code);
+    gearForm.reset();
+    gearError.textContent = '';
+    render();
+    syncMobileControls();
+    feedback('Equipment added');
+    gearForm.elements.barcode.focus();
+  });
+
+  bindForm(finishForm,() => {
+    if (!validDate(finishForm)) return;
+    if (active.some(rental => rental.gear.some(code => selected.gear.includes(code)))) {
+      feedback('Equipment is already checked out');
+      return;
+    }
+    selected.due = dueField(finishForm).value;
+    active.push(selected);
+    rentals.splice(rentals.indexOf(selected),1);
+    selected = null;
+    show('pending','Rental activated');
+  });
+  find('#preview-discard').onclick = () => discard.showModal();
+  find('#preview-keep').onclick = () => discard.close();
+  find('#preview-confirm-discard').onclick = () => {
+    discard.close();
+    rentals.splice(rentals.indexOf(selected),1);
+    selected = null;
+    show('pending','Pending rental discarded');
+  };
+
+  const type = find('#preview-type-barcode');
+  for (const button of root.querySelectorAll('[data-scan]')) button.onclick = () => {
+    scanner = button.dataset.scan;
+    find('#preview-scanner-title').textContent = scanner === 'pass' ? 'Scan guest pass' : 'Scan equipment';
+    scanForm.reset();
+    scanForm.hidden = true;
+    type.hidden = false;
+    show('scanner');
+    type.focus();
+  };
+  type.onclick = () => {
+    scanForm.hidden = false;
+    type.hidden = true;
+    scanForm.elements.barcode.focus();
+  };
+  find('#preview-scanner-back').onclick = () => {
+    scanForm.hidden = true;
+    type.hidden = false;
+    type.focus();
+  };
+  find('#preview-scan-cancel').onclick = () => show(scanner === 'pass' ? 'new' : 'equipment');
+  bindForm(scanForm,() => {
+    const field = scanner === 'pass' ? newForm.elements.pass : gearForm.elements.barcode;
+    field.value = scanForm.elements.barcode.value.trim();
+    show(scanner === 'pass' ? 'new' : 'equipment');
+    syncMobileControls();
+  });
+  render();
+  syncMobileControls();
+})();
+</script>

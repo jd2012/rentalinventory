@@ -6,7 +6,7 @@
   <title>Rental Inventory</title>
   <link rel="icon" type="image/png" href="./app-icon.png"/>
   <link rel="apple-touch-icon" href="./app-icon.png"/>
-  <link rel="stylesheet" href="./styles.css?v=8"/>
+  <link rel="stylesheet" href="./styles.css?v=9"/>
 </head>
 <body>
   <div id="locationModal" class="modal show" role="dialog" aria-modal="true" aria-labelledby="locationTitle">
@@ -32,7 +32,7 @@
   </nav>
 
   <main class="main">
-    <section id="tab-dashboard" class="panel active">
+    <section id="tab-dashboard" class="panel checkout-panel active">
       <h1>Overview</h1>
       <dl class="overview-metrics">
         <div><dt>Items out</dt><dd id="overviewOut">—</dd></div>
@@ -50,7 +50,7 @@
         <button id="overviewPending" hidden>Pending rentals</button>
       </section>
     </section>
-    <section id="tab-new" class="panel">
+    <section id="tab-new" class="panel checkout-panel">
       <h1>New rental</h1>
       <form id="pendingCreate" class="card pending-form">
         <label>Guest pass (optional)<input name="passId" maxlength="120" autocomplete="off"></label>
@@ -60,13 +60,13 @@
         <button class="primary">Save pending rental</button>
       </form>
     </section>
-    <section id="tab-pending" class="panel">
+    <section id="tab-pending" class="panel checkout-panel">
       <h1>Pending rentals</h1>
       <button id="pendingNew" class="primary">New rental</button>
       <div id="pendingList" class="card overview-section"></div>
       <div class="row"><button id="pendingPrev" disabled>Previous</button><button id="pendingNext" disabled>Next</button></div>
     </section>
-    <section id="tab-pending-equipment" class="panel">
+    <section id="tab-pending-equipment" class="panel checkout-panel">
       <h1 id="pendingGuest" tabindex="-1">Equipment assignment</h1>
       <form id="pendingAdd" class="card pending-form">
         <label>Equipment barcode<input name="gearId" maxlength="120" required autocomplete="off"></label>
@@ -75,7 +75,7 @@
       <h2>Assigned equipment</h2><div id="pendingGear" class="card"></div>
       <div class="row"><button id="pendingReview" class="primary">Review checkout</button><button id="pendingBack">Back to pending</button><button id="pendingDiscard">Discard pending rental</button></div>
     </section>
-    <section id="tab-pending-review" class="panel">
+    <section id="tab-pending-review" class="panel checkout-panel">
       <h1 id="pendingReviewTitle" tabindex="-1">Review checkout</h1>
       <p id="pendingSummary"></p>
       <ul id="pendingReviewGear"></ul>

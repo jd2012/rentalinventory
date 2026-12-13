@@ -687,8 +687,8 @@ function PendingWorkflow({initial, defaultDue, onChange, onBack}: {
   }
 
   return <SafeAreaView style={styles.safe}>
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <Text style={styles.heading} accessibilityRole="header">{{
+    <ScrollView contentContainerStyle={styles.checkoutPage} keyboardShouldPersistTaps="handled">
+      <Text style={styles.checkoutHeading} accessibilityRole="header">{{
         new:'New rental',list:'Pending rentals',equipment:'Equipment assignment',review:'Review checkout',
       }[page]}</Text>
       {feedback ? <Text accessibilityLiveRegion="polite" style={styles.note}>{feedback}</Text> : null}
@@ -712,7 +712,7 @@ function PendingWorkflow({initial, defaultDue, onChange, onBack}: {
       {page === 'list' && <>
         <PrimaryButton label="New rental" disabled={busy} onPress={newRental} />
         {!busy && !records.length && <Text style={styles.subtitle}>No pending rentals</Text>}
-        {records.map(record => <View key={record.id}>
+        {records.map(record => <View key={record.id} style={styles.checkoutRow}>
           <Text style={styles.subtitle}>{record.guestName} · {record.gear.length} {record.gear.length === 1 ? 'item' : 'items'}</Text>
           <SecondaryButton label={`Open rental for ${record.guestName}`} onPress={() => void run(async () => {
             const opened = await savePending('detail',{id:record.id});
@@ -728,7 +728,7 @@ function PendingWorkflow({initial, defaultDue, onChange, onBack}: {
         <RentalField label="Equipment barcode" value={code} onChangeText={setCode} maxLength={120} />
         <PrimaryButton label="Add equipment" disabled={busy || !code.trim()} onPress={() => updateGear('add',code)} />
         <SecondaryButton label="Scan equipment" onPress={() => setScanning('gear')} />
-        <Text accessibilityRole="header" style={styles.subtitle}>Assigned equipment ({draft.gear.length})</Text>
+        <Text accessibilityRole="header" style={styles.checkoutSectionTitle}>Assigned equipment ({draft.gear.length})</Text>
         {draft.gear.map(item => <SecondaryButton key={item} label={`Remove ${item}`} onPress={() => updateGear('remove',item)} />)}
         <SecondaryButton label="Review checkout" onPress={() => {
           if (!busy && draft.gear.length) {setFeedback('');setPage('review');}
@@ -754,8 +754,8 @@ function PendingWorkflow({initial, defaultDue, onChange, onBack}: {
 
 function RentalField({label, ...input}: {label: string} & React.ComponentProps<typeof TextInput>) {
   return <View>
-    <Text style={styles.subtitle}>{label}</Text>
-    <TextInput {...input} accessibilityLabel={label} style={styles.input} />
+    <Text style={styles.checkoutLabel}>{label}</Text>
+    <TextInput {...input} accessibilityLabel={label} style={styles.checkoutInput} />
   </View>;
 }
 
@@ -819,45 +819,60 @@ function MiniStat({ label, value }: { label: string; value: string }) {
   return <View style={styles.miniStat}><Text style={styles.miniValue}>{value}</Text><Text style={styles.miniLabel}>{label}</Text></View>;
 }
 
+const palette = {
+  canvas: '#f6f7f9',
+  surface: '#fff',
+  text: '#111827',
+  muted: '#6b7280',
+  border: '#d1d5db',
+  divider: '#e5e7eb',
+};
+
 const styles = StyleSheet.create({
   pressed: { opacity: 0.78 },
-  utilizationTrack: {height: 12, borderRadius: 4, backgroundColor: '#e5e7eb', overflow: 'hidden'},
-  utilizationFill: {height: 12, backgroundColor: '#111827'},
-  safe: { flex: 1, backgroundColor: '#f6f7f9' },
+  utilizationTrack: {height: 12, borderRadius: 4, backgroundColor: palette.divider, overflow: 'hidden'},
+  utilizationFill: {height: 12, backgroundColor: palette.text},
+  safe: { flex: 1, backgroundColor: palette.canvas },
   flex: { flex: 1 },
   appLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 20 },
   appLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
   appLinkText: { color: '#2563eb', fontSize: 15, textDecorationLine: 'underline' },
   page: { flexGrow: 1, padding: 22, gap: 14 },
+  checkoutPage: { flexGrow: 1, padding: 16, paddingTop: 24, gap: 16 },
+  checkoutHeading: { fontSize: 28, fontWeight: '700', color: palette.text },
+  checkoutSectionTitle: { fontSize: 18, fontWeight: '700', color: palette.text },
+  checkoutLabel: { fontSize: 14, fontWeight: '700', color: palette.text, marginBottom: 4 },
+  checkoutInput: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: 8, minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16, color: palette.text },
+  checkoutRow: { gap: 8, paddingBottom: 8, borderBottomWidth: 1, borderColor: palette.divider },
   centerPage: { justifyContent: 'center' },
   logo: { fontSize: 34, fontWeight: '800', marginTop: 48 },
   heading: { fontSize: 30, fontWeight: '800', marginBottom: 8 },
   subtitle: { fontSize: 17, lineHeight: 24, color: '#4b5563' },
-  eyebrow: { marginTop: 28, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, color: '#6b7280' },
-  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#d1d5db', borderRadius: 8, padding: 16, fontSize: 22, marginTop: 14 },
-  note: { color: '#6b7280', fontSize: 13, lineHeight: 18 },
-  primary: { backgroundColor: '#111827', minHeight: 48, justifyContent: 'center', borderRadius: 8, padding: 16, alignItems: 'center', marginTop: 4 },
-  primaryText: { color: '#fff', fontWeight: '800', fontSize: 17 },
-  secondary: { minHeight: 48, justifyContent: 'center', borderWidth: 1, borderColor: '#d1d5db', borderRadius: 8, padding: 15, alignItems: 'center' },
-  secondaryText: { color: '#111827', fontWeight: '700', fontSize: 16 },
-  action: { minHeight: 48, backgroundColor: '#fff', borderRadius: 8, padding: 20, gap: 7, borderWidth: 1, borderColor: '#e5e7eb' },
+  eyebrow: { marginTop: 28, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, color: palette.muted },
+  input: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: 8, padding: 16, fontSize: 22, marginTop: 14 },
+  note: { color: palette.muted, fontSize: 13, lineHeight: 18 },
+  primary: { backgroundColor: palette.text, minHeight: 48, justifyContent: 'center', borderRadius: 8, padding: 16, alignItems: 'center', marginTop: 4 },
+  primaryText: { color: palette.surface, fontWeight: '800', fontSize: 17 },
+  secondary: { minHeight: 48, justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: 8, padding: 15, alignItems: 'center' },
+  secondaryText: { color: palette.text, fontWeight: '700', fontSize: 16 },
+  action: { minHeight: 48, backgroundColor: palette.surface, borderRadius: 8, padding: 20, gap: 7, borderWidth: 1, borderColor: palette.divider },
   actionTitle: { fontSize: 20, fontWeight: '800' },
-  muted: { color: '#6b7280', fontSize: 15, lineHeight: 21 },
+  muted: { color: palette.muted, fontSize: 15, lineHeight: 21 },
   section: { marginTop: 8, fontSize: 16, fontWeight: '800' },
-  itemRow: { backgroundColor: '#fff', borderRadius: 8, padding: 16, borderWidth: 1, borderColor: '#e5e7eb' },
+  itemRow: { backgroundColor: palette.surface, borderRadius: 8, padding: 16, borderWidth: 1, borderColor: palette.divider },
   itemBarcode: { fontSize: 18, fontWeight: '800' },
-  card: { paddingVertical: 10, borderBottomWidth: 1, borderColor: '#e5e7eb' },
-  cardLabel: { color: '#6b7280', fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'none' },
-  cardValue: { color: '#111827', fontSize: 20, fontWeight: '700', marginTop: 5 },
-  dueDateSection: { backgroundColor: '#fff', borderRadius: 8, padding: 16, borderWidth: 1, borderColor: '#e5e7eb', gap: 10 },
-  dateButton: { borderWidth: 1, borderColor: '#d1d5db', borderRadius: 12, padding: 14, backgroundColor: '#f9fafb' },
-  dateButtonText: { fontSize: 22, fontWeight: '800', color: '#111827' },
-  dateButtonHint: { marginTop: 3, color: '#6b7280', fontSize: 12 },
-  pickerCard: { backgroundColor: '#fff', borderRadius: 8, padding: 12, borderWidth: 1, borderColor: '#e5e7eb' },
-  errorCard: { backgroundColor: '#fff', borderRadius: 8, padding: 16, borderWidth: 1, borderColor: '#fecaca' },
+  card: { paddingVertical: 10, borderBottomWidth: 1, borderColor: palette.divider },
+  cardLabel: { color: palette.muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'none' },
+  cardValue: { color: palette.text, fontSize: 20, fontWeight: '700', marginTop: 5 },
+  dueDateSection: { backgroundColor: palette.surface, borderRadius: 8, padding: 16, borderWidth: 1, borderColor: palette.divider, gap: 10 },
+  dateButton: { borderWidth: 1, borderColor: palette.border, borderRadius: 12, padding: 14, backgroundColor: '#f9fafb' },
+  dateButtonText: { fontSize: 22, fontWeight: '800', color: palette.text },
+  dateButtonHint: { marginTop: 3, color: palette.muted, fontSize: 12 },
+  pickerCard: { backgroundColor: palette.surface, borderRadius: 8, padding: 12, borderWidth: 1, borderColor: palette.divider },
+  errorCard: { backgroundColor: palette.surface, borderRadius: 8, padding: 16, borderWidth: 1, borderColor: '#fecaca' },
   errorText: { color: '#991b1b', fontSize: 16, lineHeight: 22, fontWeight: '600' },
   statsRow: { flexDirection: 'row', gap: 12 },
-  miniStat: { flex: 1, backgroundColor: '#fff', borderRadius: 8, padding: 16, borderWidth: 1, borderColor: '#e5e7eb' },
+  miniStat: { flex: 1, backgroundColor: palette.surface, borderRadius: 8, padding: 16, borderWidth: 1, borderColor: palette.divider },
   miniValue: { fontSize: 28, fontWeight: '800' },
-  miniLabel: { color: '#6b7280', marginTop: 4, fontWeight: '600' },
+  miniLabel: { color: palette.muted, marginTop: 4, fontWeight: '600' },
 });
