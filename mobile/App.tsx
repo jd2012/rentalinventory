@@ -1,9 +1,11 @@
+import appConfig from './app.json';
+import { control, palette } from './src/theme';
 import { useState, useEffect } from 'react';
 import {
   Alert,
   ActivityIndicator,
-  Keyboard,
   Linking,
+  Modal,
   Platform,
   Pressable,
   SafeAreaView,
@@ -551,7 +553,7 @@ export default function App() {
 
   if (screen === 'resort' || screen === 'shop') {
     return <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={styles.page}>
-      <Text style={styles.heading}>{screen==='resort'?'Select a resort':'Select a shop'}</Text>
+      <Text accessibilityRole="header" style={styles.heading}>{screen==='resort'?'Select a resort':'Select a shop'}</Text>
       {locationError ? <><Text style={styles.note}>{locationError}</Text><SecondaryButton label="Try again" onPress={loadLocations}/></> : !locations ? <Text>Loading locations…</Text> : null}
       {screen==='resort' ? locations?.resorts.map(r=><PrimaryButton key={r.id} label={r.name} onPress={()=>{setResortId(r.id);setScreen('shop');}}/>) : <>
         <Text style={styles.subtitle}>{locations?.resorts.find(r=>r.id===resortId)?.name}</Text>
@@ -564,15 +566,21 @@ export default function App() {
   if (screen === 'login') {
     return (
       <SafeAreaView style={styles.safe}>
-        <Pressable style={styles.flex} onPress={Keyboard.dismiss}>
-          <View style={styles.page}>
-          <Text style={styles.logo}>Rental Inventory</Text><Text style={styles.subtitle}>{locations?.resorts.find(r=>r.id===resortId)?.name} · {shopName}</Text><SecondaryButton label="Change shop" onPress={()=>{void AsyncStorage.removeItem('selectedShopId');setShopId('');setShopName('');setResortId('');setScreen('resort');}}/>
+        <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+          <View style={styles.homeHeader}>
+            <View style={styles.homeIdentity}>
+              <Text accessibilityRole="header" style={styles.logo}>Rental Inventory</Text>
+              <Text style={styles.subtitle}>{shopName}</Text>
+            </View>
+            <AppMenu onChangeShop={changeShop} disabled={busy} />
+          </View>
           <Text style={styles.subtitle}>Enter the shop PIN to connect this device to the rental system.</Text>
           <TextInput
             value={pin}
             onChangeText={setPin}
             secureTextEntry
             keyboardType="number-pad"
+            accessibilityLabel="Shop PIN"
             placeholder="Shop PIN"
             style={styles.input}
             autoFocus
@@ -580,10 +588,27 @@ export default function App() {
           />
           <PrimaryButton label={busy ? 'Connecting…' : 'Connect'} onPress={login} disabled={busy || !pin.trim()} />
           <AppLinks />
-          </View>
-        </Pressable>
+        </ScrollView>
       </SafeAreaView>
     );
+  }
+
+  function lockApp() {
+    setAuthToken('');
+    setPin('');
+    setStats(null);
+    setRental(null);
+    setGear([]);
+    setPassId('');
+    setReturnPassItems([]);
+    setSelectedReturnIds([]);
+    setReturnItem(null);
+    setReturnError(null);
+    setInventoryItem(null);
+    setPendingPass(null);
+    setPendingGear(null);
+    setScanStatus(null);
+    setScreen('login');
   }
 
   async function changeShop() {
@@ -612,6 +637,7 @@ export default function App() {
       <RentalHome
         shopName={shopName}
         onChangeShop={changeShop}
+        onLock={lockApp}
         onNew={() => setScreen('newRental')}
         onOpen={() => setScreen('pendingRentals')}
         onReturn={() => start('return')}
@@ -623,9 +649,10 @@ export default function App() {
 
 type HomeIcon = 'new' | 'open' | 'return' | 'scan';
 
-function RentalHome({shopName, onChangeShop, onNew, onOpen, onReturn, onScan}: {
+function RentalHome({shopName, onChangeShop, onLock, onNew, onOpen, onReturn, onScan}: {
   shopName: string;
   onChangeShop: () => void;
+  onLock: () => void;
   onNew: () => void;
   onOpen: () => void;
   onReturn: () => void;
@@ -641,10 +668,7 @@ function RentalHome({shopName, onChangeShop, onNew, onOpen, onReturn, onScan}: {
           <Text accessibilityRole="header" style={styles.homeTitle}>Rental Inventory</Text>
           <Text style={styles.homeShop}>{shopName}</Text>
         </View>
-        <Pressable accessibilityRole="button" onPress={onChangeShop}
-          style={({pressed}) => [styles.shopAction, pressed && styles.pressed]}>
-          <Text style={styles.shopActionText}>Change shop</Text>
-        </Pressable>
+        <AppMenu onChangeShop={onChangeShop} onLock={onLock} />
       </View>
       <View style={styles.homeGrid}>
         <View style={styles.homeRow}>
@@ -677,7 +701,10 @@ function HomeTile({label, icon, size, onPress}: {
       {icon === 'open' && <View style={[styles.listIcon,{width:size * 0.7,height:size * 0.55}]}>
         {[0,1,2].map(line => <View key={line} style={{height:4,backgroundColor:color,borderRadius:1}} />)}
       </View>}
-      {icon === 'return' && <Text allowFontScaling={false} style={[styles.returnIcon,{color,fontSize:size,lineHeight:size}]}>↩</Text>}
+      {icon === 'return' && <View style={{width: size * 0.68, height: size * 0.58}}>
+        <View style={[styles.returnCurve, {borderColor: color}]} />
+        <View style={[styles.returnArrow, {borderColor: color}]} />
+      </View>}
       {icon === 'scan' && <View style={[styles.scanIcon,{width:size * 0.76,height:size * 0.6}]}>
         {[4,2,5,3,2,4,5].map((width,index) => <View key={index} style={{width,height:'100%',backgroundColor:color}} />)}
       </View>}
@@ -864,12 +891,57 @@ function InventorySearch({onScan,onBack}: {onScan: () => void; onBack: () => voi
   </SafeAreaView>;
 }
 
-function AppLinks() {
-  function openPage(page: 'privacy' | 'support') {
-    void Linking.openURL(`https://rentals.jd2012.work/${page}.html`).catch(() => {
-      Alert.alert('Could not open page', 'Please try again when your connection is available.');
-    });
+function openPage(page: 'privacy' | 'support') {
+  void Linking.openURL(`https://rentals.jd2012.work/${page}.html`).catch(() => {
+    Alert.alert('Could not open page', 'Please try again when your connection is available.');
+  });
+}
+
+function AppMenu({ onChangeShop, onLock, disabled }: {
+  onChangeShop: () => void;
+  onLock?: () => void;
+  disabled?: boolean;
+}) {
+  const [page, setPage] = useState<'closed' | 'menu' | 'about'>('closed');
+  const version = appConfig.expo.version;
+  function close() { setPage('closed'); }
+  function reportIssue() {
+    const subject = encodeURIComponent(`Rental Inventory issue (${Platform.OS} ${version})`);
+    void Linking.openURL(`mailto:Support@rentals.jd2012.work?subject=${subject}`).catch(() => openPage('support'));
   }
+  return <>
+    <Pressable style={styles.menuTrigger} accessibilityRole="button" accessibilityLabel="Open app menu"
+      accessibilityState={{ disabled, expanded: page !== 'closed' }} disabled={disabled} onPress={() => setPage('menu')}>
+      <View accessible={false} style={styles.menuIcon}>
+        {[0, 1, 2].map(line => <View key={line} style={styles.menuLine} />)}
+      </View>
+    </Pressable>
+    <Modal transparent visible={page !== 'closed'} onRequestClose={close}>
+      <View style={styles.menuOverlay}>
+        <ScrollView style={styles.menuCard} contentContainerStyle={styles.menuContent} bounces={false}
+          accessibilityViewIsModal>
+          <Text accessibilityRole="header" style={styles.checkoutSectionTitle}>
+            {page === 'about' ? 'About Rental Inventory' : 'App menu'}
+          </Text>
+          {page === 'about' ? <>
+            <Text style={styles.subtitle}>Version {version}</Text>
+            <AppLinks />
+            <SecondaryButton label="Report issue" onPress={reportIssue} />
+            <Text style={styles.note}>Leave out shop PINs and guest information when reporting an issue.</Text>
+            <SecondaryButton label="Back to app menu" onPress={() => setPage('menu')} />
+          </> : <>
+            <SecondaryButton label="Change shop" onPress={() => { close(); onChangeShop(); }} />
+            {onLock && <SecondaryButton label="Lock app" onPress={() => { close(); onLock(); }} />}
+            <SecondaryButton label="About" onPress={() => setPage('about')} />
+          </>}
+          <SecondaryButton label="Close" onPress={close} />
+        </ScrollView>
+      </View>
+    </Modal>
+  </>;
+}
+
+function AppLinks() {
   return <View style={styles.appLinks}>
     <Pressable accessibilityRole="link" onPress={() => openPage('privacy')} style={styles.appLink}><Text style={styles.appLinkText}>Privacy policy</Text></Pressable>
     <Pressable accessibilityRole="link" onPress={() => openPage('support')} style={styles.appLink}><Text style={styles.appLinkText}>Support</Text></Pressable>
@@ -887,70 +959,66 @@ function Card({ label, value }: { label: string; value: string }) {
   return <View style={styles.card}><Text style={styles.cardLabel}>{label}</Text><Text style={styles.cardValue}>{value}</Text></View>;
 }
 
-const palette = {
-  canvas: '#f6f7f9',
-  surface: '#fff',
-  text: '#111827',
-  muted: '#6b7280',
-  border: '#d1d5db',
-  divider: '#e5e7eb',
-};
-
 const styles = StyleSheet.create({
   pressed: { opacity: 0.78 },
   safe: { flex: 1, backgroundColor: palette.canvas },
   flex: { flex: 1 },
   appLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 20 },
   appLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
-  appLinkText: { color: '#2563eb', fontSize: 15, textDecorationLine: 'underline' },
-  page: { flexGrow: 1, padding: 22, gap: 14 },
-  homePage: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 16, gap: 14 },
+  appLinkText: { color: palette.focus, fontSize: 15, textDecorationLine: 'underline' },
+  page: { flexGrow: 1, padding: 16, gap: 12, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  homePage: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16, gap: 12, width: '100%', maxWidth: 1024, alignSelf: 'center' },
   homeHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   homeIdentity: { flex: 1, minWidth: 0 },
   homeTitle: { color: palette.text, fontSize: 24, fontWeight: '700', letterSpacing: -0.6 },
   homeShop: { color: palette.muted, marginTop: 4, fontSize: 14 },
-  shopAction: { minHeight: 44, flexShrink: 0, paddingHorizontal: 9, justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: 8, backgroundColor: palette.surface },
-  shopActionText: { color: palette.text, fontSize: 13, fontWeight: '600', maxWidth: 110, textAlign: 'center' },
+  menuTrigger: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: control.radius, backgroundColor: palette.surface },
+  menuIcon: { width: 19, gap: 4 },
+  menuLine: { height: 2, backgroundColor: palette.text },
+  menuOverlay: { flex: 1, backgroundColor: '#162829bf', justifyContent: 'center', padding: 24 },
+  menuCard: { flexGrow: 0, width: '100%', maxWidth: 440, maxHeight: '85%', alignSelf: 'center', backgroundColor: palette.surface, borderRadius: control.radius },
+  menuContent: { padding: 16, gap: 12 },
   homeGrid: { flex: 1, gap: 8 },
   homeRow: { flex: 1, flexDirection: 'row', gap: 8 },
-  homeTile: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, borderRadius: 8, padding: 12, gap: 14, alignItems: 'center', justifyContent: 'center' },
-  homeTilePrimary: { borderColor: palette.text, backgroundColor: palette.text },
+  homeTile: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, borderRadius: control.radius, padding: 12, gap: 14, alignItems: 'center', justifyContent: 'center' },
+  homeTilePrimary: { borderColor: palette.primary, backgroundColor: palette.primary },
   homeTileLabel: { fontSize: 20, lineHeight: 24, fontWeight: '700', textAlign: 'center' },
   homeIcon: { justifyContent: 'center', alignItems: 'center' },
   listIcon: { justifyContent: 'space-between' },
   scanIcon: { flexDirection: 'row', justifyContent: 'space-between' },
-  returnIcon: { fontWeight: '600', textAlign: 'center', includeFontPadding: false },
-  checkoutPage: { flexGrow: 1, padding: 16, paddingTop: 24, gap: 16 },
+  returnCurve: { position: 'absolute', top: 0, right: 0, left: '18%', bottom: '17%', borderWidth: 4, borderLeftWidth: 0, borderTopRightRadius: 18, borderBottomRightRadius: 18 },
+  returnArrow: { position: 'absolute', bottom: 0, left: 0, width: '28%', aspectRatio: 1, borderLeftWidth: 4, borderBottomWidth: 4, transform: [{ rotate: '45deg' }] },
+  checkoutPage: { flexGrow: 1, padding: 16, paddingTop: 20, gap: 14, width: '100%', maxWidth: 720, alignSelf: 'center' },
   checkoutHeading: { fontSize: 28, fontWeight: '700', color: palette.text },
   checkoutSectionTitle: { fontSize: 18, fontWeight: '700', color: palette.text },
   checkoutLabel: { fontSize: 14, fontWeight: '700', color: palette.text, marginBottom: 4 },
-  checkoutInput: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: 8, minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16, color: palette.text },
+  checkoutInput: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: control.radius, minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16, color: palette.text },
   checkoutRow: { gap: 8, paddingBottom: 8, borderBottomWidth: 1, borderColor: palette.divider },
   centerPage: { justifyContent: 'center' },
-  logo: { fontSize: 34, fontWeight: '800', marginTop: 48 },
-  heading: { fontSize: 30, fontWeight: '800', marginBottom: 8 },
-  subtitle: { fontSize: 17, lineHeight: 24, color: '#4b5563' },
-  eyebrow: { marginTop: 28, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, color: palette.muted },
-  input: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: 8, padding: 16, fontSize: 22, marginTop: 14 },
+  logo: { fontSize: 32, fontWeight: '800', color: palette.text },
+  heading: { fontSize: 28, fontWeight: '800', color: palette.text },
+  subtitle: { fontSize: 17, lineHeight: 24, color: palette.muted },
+  eyebrow: { marginTop: 8, fontSize: 14, fontWeight: '700', color: palette.muted },
+  input: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: control.radius, padding: 16, fontSize: 22, marginTop: 14 },
   note: { color: palette.muted, fontSize: 13, lineHeight: 18 },
-  primary: { backgroundColor: palette.text, minHeight: 48, justifyContent: 'center', borderRadius: 8, padding: 16, alignItems: 'center', marginTop: 4 },
+  primary: { backgroundColor: palette.primary, minHeight: control.minHeight, justifyContent: 'center', borderRadius: control.radius, padding: 12, alignItems: 'center', marginTop: 4 },
   primaryText: { color: palette.surface, fontWeight: '800', fontSize: 17 },
-  secondary: { minHeight: 48, justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: 8, padding: 15, alignItems: 'center' },
+  secondary: { minHeight: control.minHeight, justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: control.radius, padding: 12, alignItems: 'center' },
   secondaryText: { color: palette.text, fontWeight: '700', fontSize: 16 },
-  action: { minHeight: 48, backgroundColor: palette.surface, borderRadius: 8, padding: 20, gap: 7, borderWidth: 1, borderColor: palette.divider },
+  action: { minHeight: control.minHeight, backgroundColor: palette.surface, borderRadius: control.radius, padding: 20, gap: 7, borderWidth: 1, borderColor: palette.divider },
   actionTitle: { fontSize: 20, fontWeight: '800' },
   muted: { color: palette.muted, fontSize: 15, lineHeight: 21 },
   section: { marginTop: 8, fontSize: 16, fontWeight: '800' },
-  itemRow: { backgroundColor: palette.surface, borderRadius: 8, padding: 16, borderWidth: 1, borderColor: palette.divider },
+  itemRow: { backgroundColor: palette.surface, borderRadius: control.radius, padding: 16, borderWidth: 1, borderColor: palette.divider },
   itemBarcode: { fontSize: 18, fontWeight: '800' },
   card: { paddingVertical: 10, borderBottomWidth: 1, borderColor: palette.divider },
-  cardLabel: { color: palette.muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'none' },
+  cardLabel: { color: palette.muted, fontSize: 12, fontWeight: '800', textTransform: 'none' },
   cardValue: { color: palette.text, fontSize: 20, fontWeight: '700', marginTop: 5 },
-  dueDateSection: { backgroundColor: palette.surface, borderRadius: 8, padding: 16, borderWidth: 1, borderColor: palette.divider, gap: 10 },
-  dateButton: { borderWidth: 1, borderColor: palette.border, borderRadius: 12, padding: 14, backgroundColor: '#f9fafb' },
+  dueDateSection: { backgroundColor: palette.surface, borderRadius: control.radius, padding: 16, borderWidth: 1, borderColor: palette.divider, gap: 10 },
+  dateButton: { borderWidth: 1, borderColor: palette.border, borderRadius: control.radius, padding: 12, backgroundColor: palette.canvas },
   dateButtonText: { fontSize: 22, fontWeight: '800', color: palette.text },
   dateButtonHint: { marginTop: 3, color: palette.muted, fontSize: 12 },
-  pickerCard: { backgroundColor: palette.surface, borderRadius: 8, padding: 12, borderWidth: 1, borderColor: palette.divider },
-  errorCard: { backgroundColor: palette.surface, borderRadius: 8, padding: 16, borderWidth: 1, borderColor: '#fecaca' },
-  errorText: { color: '#991b1b', fontSize: 16, lineHeight: 22, fontWeight: '600' },
+  pickerCard: { backgroundColor: palette.surface, borderRadius: control.radius, padding: 12, borderWidth: 1, borderColor: palette.divider },
+  errorCard: { backgroundColor: palette.surface, borderRadius: control.radius, padding: 16, borderWidth: 1, borderColor: '#fecaca' },
+  errorText: { color: palette.danger, fontSize: 16, lineHeight: 22, fontWeight: '600' },
 });

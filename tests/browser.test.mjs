@@ -39,7 +39,7 @@ test('browser checkout, persisted due date, return, inventory/admin, individual 
  const codes=await page.frameLocator('#labelPreview').locator('.label strong').allTextContents();assert.equal(new Set(codes).size,31);
  await mkdir('test-results',{recursive:true});await page.locator('#labelPreview').screenshot({path:'test-results/labels.png'});
  await page.frameLocator('#labelPreview').getByRole('button',{name:'Close preview'}).click();
- await page.getByRole('button',{name:'Check Out',exact:true}).click();await page.locator('#coPass').fill('PASS-BROWSER');await page.locator('#coPass').press('Enter');await page.locator('#coGear').waitFor({state:'visible'});await page.waitForFunction(()=>!document.getElementById('coGear').disabled);assert.equal(await page.locator('#modal').isVisible(),false);
+ await page.getByRole('button',{name:'Lookup',exact:true}).click();await page.getByRole('button',{name:'Manage rental by pass',exact:true}).click();await page.locator('#coPass').fill('PASS-BROWSER');await page.locator('#coPass').press('Enter');await page.locator('#coGear').waitFor({state:'visible'});await page.waitForFunction(()=>!document.getElementById('coGear').disabled);assert.equal(await page.locator('#modal').isVisible(),false);
  await page.locator('#coGear').fill('SKI-TEST-001');await page.locator('#coGear').press('Enter');await page.locator('#modalYes').click();await page.locator('#tab-added.active').waitFor();await page.locator('#addedDone').click();await page.locator('#reviewDue').fill('2099-02-01');await page.locator('#finishRental').click();await page.locator('#tab-checkout.active').waitFor();
  let row=await db.prepare("SELECT * FROM rentals WHERE pass_id='PASS-BROWSER'").first();assert.equal(row.due_date,'2099-02-01');
  await page.getByRole('button',{name:'Database',exact:true}).click();await page.locator('#adminKey').fill('browser-admin');await page.getByRole('button',{name:'Unlock database'}).click();await page.locator('#adminContent').waitFor({state:'visible'});
@@ -48,6 +48,27 @@ test('browser checkout, persisted due date, return, inventory/admin, individual 
  await page.locator('#adminTable').selectOption('rentals');await page.locator('#adminRecords').getByText('2099-02-01',{exact:true}).waitFor();await page.screenshot({path:'test-results/database.png',fullPage:true});
  await page.getByRole('button',{name:'Return',exact:true}).click();await page.locator('#reScan').fill('SKI-TEST-001');await page.locator('#reScan').press('Enter');await page.locator('#reResult').getByText('RETURNED',{exact:true}).waitFor();
  row=await db.prepare("SELECT * FROM rentals WHERE pass_id='PASS-BROWSER'").first();assert.equal(row.status,'CLOSED');
+ await page.getByRole('button',{name:'Open app menu',exact:true}).click();
+ await page.getByRole('button',{name:'About',exact:true}).click();
+ const about = page.getByRole('dialog',{name:'About Rental Inventory'});
+ await about.getByText('Web version 0.1.5',{exact:true}).waitFor();
+ assert.match(await about.getByRole('link',{name:'Report issue'}).getAttribute('href'), /^mailto:/);
+ await about.getByRole('link',{name:'Privacy policy'}).waitFor();
+ await about.getByRole('link',{name:'Support',exact:true}).waitFor();
+ await about.getByRole('button',{name:'Close',exact:true}).click();
+ await page.getByRole('button',{name:'Open app menu',exact:true}).click();
+ await page.getByRole('button',{name:'Lock app',exact:true}).click();
+ await page.locator('#pinModal').waitFor({state:'visible'});
+ assert.match(await page.locator('#selectedLocation').textContent(), /Mountain Village/);
+ assert.equal(await page.locator('#pinInput').inputValue(),'');
+ assert.equal(await page.locator('main').evaluate(element => element.inert),true);
+ await page.locator('#pinInput').fill('wrong');
+ await page.locator('#pinGo').click();
+ await page.locator('#pinErr').waitFor({state:'visible'});
+ await page.locator('#pinInput').fill('browser-shop');
+ await page.locator('#pinGo').click();
+ await page.locator('#pinModal').waitFor({state:'hidden'});
+ await page.getByRole('button',{name:'Open app menu',exact:true}).click();
  await page.getByRole('button',{name:'Change shop',exact:true}).click();
  await page.getByRole('button',{name:'Park City',exact:true}).click();await page.getByRole('button',{name:'Canyons Village',exact:true}).click();
  await page.locator('#pinModal').waitFor({state:'visible'});assert.equal(await page.locator('#pinInput').inputValue(),'');
@@ -87,6 +108,21 @@ test('browser checkout, persisted due date, return, inventory/admin, individual 
  await page.locator('#pendingFinish').getByRole('button',{name:'Finish rental'}).click();
  await page.getByText('Rental activated',{exact:true}).waitFor();
  assert.equal((await db.prepare("SELECT due_date FROM rentals WHERE guest_name='Browser Guest'").first()).due_date,'2099-02-02');
+ for (const width of [320, 768, 1440]) {
+  await page.setViewportSize({width, height: 900});
+  for (const label of ['Dashboard', 'New rental', 'Pending rentals', 'Return', 'Lookup', 'Inventory & labels', 'Database']) {
+   const tab = page.getByRole('navigation', {name: 'Rental operations'}).getByRole('button', {name: label, exact: true});
+   assert.ok((await tab.boundingBox()).height >= 44, label + ' touch target');
+   await tab.click();
+   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, label + ' at ' + width);
+  }
+ }
+ await page.getByRole('button', {name: 'Open app menu', exact: true}).focus();
+ await page.keyboard.press('Tab');
+ assert.equal(await page.getByRole('button', {name: 'Dashboard', exact: true}).evaluate(element => {
+  const style = getComputedStyle(element);
+  return style.outlineStyle === 'solid' && style.outlineWidth === '3px';
+ }), true);
  assert.deepEqual(errors,[]);
  await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'Inventory & labels',exact:true}).click();await page.screenshot({path:'test-results/mobile-web.png',fullPage:true});
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));if(mf)await mf.dispose();}
