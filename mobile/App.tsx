@@ -1,9 +1,11 @@
+import appConfig from './app.json';
 import { control, palette } from './src/theme';
 import { useState, useEffect } from 'react';
 import {
   Alert,
   ActivityIndicator,
   Linking,
+  Modal,
   Platform,
   Pressable,
   SafeAreaView,
@@ -565,7 +567,13 @@ export default function App() {
     return (
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-          <Text accessibilityRole="header" style={styles.logo}>Rental Inventory</Text><Text style={styles.subtitle}>{locations?.resorts.find(r=>r.id===resortId)?.name} · {shopName}</Text><SecondaryButton label="Change shop" onPress={()=>{void AsyncStorage.removeItem('selectedShopId');setShopId('');setShopName('');setResortId('');setScreen('resort');}}/>
+          <View style={styles.homeHeader}>
+            <View style={styles.homeIdentity}>
+              <Text accessibilityRole="header" style={styles.logo}>Rental Inventory</Text>
+              <Text style={styles.subtitle}>{shopName}</Text>
+            </View>
+            <AppMenu onChangeShop={changeShop} disabled={busy} />
+          </View>
           <Text style={styles.subtitle}>Enter the shop PIN to connect this device to the rental system.</Text>
           <TextInput
             value={pin}
@@ -583,6 +591,24 @@ export default function App() {
         </ScrollView>
       </SafeAreaView>
     );
+  }
+
+  function lockApp() {
+    setAuthToken('');
+    setPin('');
+    setStats(null);
+    setRental(null);
+    setGear([]);
+    setPassId('');
+    setReturnPassItems([]);
+    setSelectedReturnIds([]);
+    setReturnItem(null);
+    setReturnError(null);
+    setInventoryItem(null);
+    setPendingPass(null);
+    setPendingGear(null);
+    setScanStatus(null);
+    setScreen('login');
   }
 
   async function changeShop() {
@@ -611,6 +637,7 @@ export default function App() {
       <RentalHome
         shopName={shopName}
         onChangeShop={changeShop}
+        onLock={lockApp}
         onNew={() => setScreen('newRental')}
         onOpen={() => setScreen('pendingRentals')}
         onReturn={() => start('return')}
@@ -622,9 +649,10 @@ export default function App() {
 
 type HomeIcon = 'new' | 'open' | 'return' | 'scan';
 
-function RentalHome({shopName, onChangeShop, onNew, onOpen, onReturn, onScan}: {
+function RentalHome({shopName, onChangeShop, onLock, onNew, onOpen, onReturn, onScan}: {
   shopName: string;
   onChangeShop: () => void;
+  onLock: () => void;
   onNew: () => void;
   onOpen: () => void;
   onReturn: () => void;
@@ -640,10 +668,7 @@ function RentalHome({shopName, onChangeShop, onNew, onOpen, onReturn, onScan}: {
           <Text accessibilityRole="header" style={styles.homeTitle}>Rental Inventory</Text>
           <Text style={styles.homeShop}>{shopName}</Text>
         </View>
-        <Pressable accessibilityRole="button" onPress={onChangeShop}
-          style={({pressed}) => [styles.shopAction, pressed && styles.pressed]}>
-          <Text style={styles.shopActionText}>Change shop</Text>
-        </Pressable>
+        <AppMenu onChangeShop={onChangeShop} onLock={onLock} />
       </View>
       <View style={styles.homeGrid}>
         <View style={styles.homeRow}>
@@ -866,12 +891,57 @@ function InventorySearch({onScan,onBack}: {onScan: () => void; onBack: () => voi
   </SafeAreaView>;
 }
 
-function AppLinks() {
-  function openPage(page: 'privacy' | 'support') {
-    void Linking.openURL(`https://rentals.jd2012.work/${page}.html`).catch(() => {
-      Alert.alert('Could not open page', 'Please try again when your connection is available.');
-    });
+function openPage(page: 'privacy' | 'support') {
+  void Linking.openURL(`https://rentals.jd2012.work/${page}.html`).catch(() => {
+    Alert.alert('Could not open page', 'Please try again when your connection is available.');
+  });
+}
+
+function AppMenu({ onChangeShop, onLock, disabled }: {
+  onChangeShop: () => void;
+  onLock?: () => void;
+  disabled?: boolean;
+}) {
+  const [page, setPage] = useState<'closed' | 'menu' | 'about'>('closed');
+  const version = appConfig.expo.version;
+  function close() { setPage('closed'); }
+  function reportIssue() {
+    const subject = encodeURIComponent(`Rental Inventory issue (${Platform.OS} ${version})`);
+    void Linking.openURL(`mailto:Support@rentals.jd2012.work?subject=${subject}`).catch(() => openPage('support'));
   }
+  return <>
+    <Pressable style={styles.menuTrigger} accessibilityRole="button" accessibilityLabel="Open app menu"
+      accessibilityState={{ disabled, expanded: page !== 'closed' }} disabled={disabled} onPress={() => setPage('menu')}>
+      <View accessible={false} style={styles.menuIcon}>
+        {[0, 1, 2].map(line => <View key={line} style={styles.menuLine} />)}
+      </View>
+    </Pressable>
+    <Modal transparent visible={page !== 'closed'} onRequestClose={close}>
+      <View style={styles.menuOverlay}>
+        <ScrollView style={styles.menuCard} contentContainerStyle={styles.menuContent} bounces={false}
+          accessibilityViewIsModal>
+          <Text accessibilityRole="header" style={styles.checkoutSectionTitle}>
+            {page === 'about' ? 'About Rental Inventory' : 'App menu'}
+          </Text>
+          {page === 'about' ? <>
+            <Text style={styles.subtitle}>Version {version}</Text>
+            <AppLinks />
+            <SecondaryButton label="Report issue" onPress={reportIssue} />
+            <Text style={styles.note}>Leave out shop PINs and guest information when reporting an issue.</Text>
+            <SecondaryButton label="Back to app menu" onPress={() => setPage('menu')} />
+          </> : <>
+            <SecondaryButton label="Change shop" onPress={() => { close(); onChangeShop(); }} />
+            {onLock && <SecondaryButton label="Lock app" onPress={() => { close(); onLock(); }} />}
+            <SecondaryButton label="About" onPress={() => setPage('about')} />
+          </>}
+          <SecondaryButton label="Close" onPress={close} />
+        </ScrollView>
+      </View>
+    </Modal>
+  </>;
+}
+
+function AppLinks() {
   return <View style={styles.appLinks}>
     <Pressable accessibilityRole="link" onPress={() => openPage('privacy')} style={styles.appLink}><Text style={styles.appLinkText}>Privacy policy</Text></Pressable>
     <Pressable accessibilityRole="link" onPress={() => openPage('support')} style={styles.appLink}><Text style={styles.appLinkText}>Support</Text></Pressable>
@@ -902,8 +972,12 @@ const styles = StyleSheet.create({
   homeIdentity: { flex: 1, minWidth: 0 },
   homeTitle: { color: palette.text, fontSize: 24, fontWeight: '700', letterSpacing: -0.6 },
   homeShop: { color: palette.muted, marginTop: 4, fontSize: 14 },
-  shopAction: { minHeight: 44, flexShrink: 0, paddingHorizontal: 9, justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: control.radius, backgroundColor: palette.surface },
-  shopActionText: { color: palette.text, fontSize: 13, fontWeight: '600', maxWidth: 110, textAlign: 'center' },
+  menuTrigger: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: control.radius, backgroundColor: palette.surface },
+  menuIcon: { width: 19, gap: 4 },
+  menuLine: { height: 2, backgroundColor: palette.text },
+  menuOverlay: { flex: 1, backgroundColor: '#162829bf', justifyContent: 'center', padding: 24 },
+  menuCard: { flexGrow: 0, width: '100%', maxWidth: 440, maxHeight: '85%', alignSelf: 'center', backgroundColor: palette.surface, borderRadius: control.radius },
+  menuContent: { padding: 16, gap: 12 },
   homeGrid: { flex: 1, gap: 8 },
   homeRow: { flex: 1, flexDirection: 'row', gap: 8 },
   homeTile: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, borderRadius: control.radius, padding: 12, gap: 14, alignItems: 'center', justifyContent: 'center' },

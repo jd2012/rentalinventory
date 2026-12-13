@@ -488,6 +488,7 @@ function showPinModal() {
       btn.onclick = null;
       input.onkeydown = null;
       m.classList.remove("show");
+      document.querySelectorAll("body > header, body > nav, body > main, body > footer").forEach(element => element.inert = false);
     }
 
     function attempt(){
@@ -516,6 +517,7 @@ function showPinModal() {
     input.value = "";
     hideError();
     m.classList.add("show");
+    document.querySelectorAll("body > header, body > nav, body > main, body > footer").forEach(element => element.inert = true);
     setTimeout(function(){ try{ input.focus(); }catch(e){} }, 50);
   });
 }
@@ -529,6 +531,16 @@ function ensureLoggedIn() {
 
 async function selectLocation(){
   locations=await api('/api/locations');
+  var lockedShopId = sessionStorage.getItem('rental-lock-shop');
+  sessionStorage.removeItem('rental-lock-shop');
+  var lockedShop = locations.shops.find(shop => shop.id === lockedShopId);
+  if (lockedShop) {
+    shopId = lockedShop.id;
+    var resort = locations.resorts.find(item => item.id === lockedShop.resortId);
+    $('selectedLocation').textContent = [resort?.name, lockedShop.name].filter(Boolean).join(' · ');
+    $('locationModal').classList.remove('show');
+    return;
+  }
   return new Promise(resolve=>{
     function resorts(){
       $('locationTitle').textContent='Select a resort';$('locationChoices').replaceChildren();
@@ -550,6 +562,15 @@ async function selectLocation(){
   });
 }
 function init(){
+    const appMenu = $('appMenuDialog');
+    const about = $('aboutDialog');
+    $('appMenu').onclick = () => appMenu.showModal();
+    $('openAbout').onclick = () => { appMenu.close(); about.showModal(); };
+    $('lockApp').onclick = () => {
+      clearToken();
+      sessionStorage.setItem('rental-lock-shop', shopId);
+      window.location.reload();
+    };
     $('changeShop').onclick=()=>{clearToken();window.location.reload();};
     setStatus("Connecting…");
     bindTabs();
@@ -613,6 +634,11 @@ function init(){
       lookupPass(passId);
       $("luPass").focus();
     });
+    $("luManagePass").onclick = function(){
+      var pass = $("luPass").value.trim() || $("luReturnAll").getAttribute("data-pass");
+      setTab("checkout");
+      if(pass) checkoutPass(pass);
+    };
     $("luPassClear").onclick = function(){ $("luPass").value=""; $("luPass").focus(); };
 
     $("luReturnAll").onclick = function(){
@@ -843,7 +869,7 @@ function init(){
     };
   }
   function initManagement(){
-    $("returnAgain").onclick=()=>setTab("return"); $("returnDone").onclick=()=>setTab("checkout");
+    $("returnAgain").onclick=()=>setTab("return"); $("returnDone").onclick=()=>setTab("dashboard");
     $('scanMore').onclick=()=>setTab('checkout');$('addedDone').onclick=reviewOrder;$('reviewBack').onclick=()=>setTab('checkout');
     $('finishRental').onclick=async function(){
       this.disabled=true;

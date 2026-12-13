@@ -50,7 +50,7 @@ a { color: var(--link); }
 .identity { display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap; }
 .brand-title { font-size: 21px; font-weight: 760; letter-spacing: -.025em; }
 .brand-sub, .status { font-size: 13px; color: var(--shell-muted); overflow-wrap: anywhere; }
-#changeShop { color: var(--surface); background: transparent; border-color: var(--shell-border); }
+#appMenu { color: var(--surface); background: transparent; border-color: var(--shell-border); }
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -172,3 +172,12 @@ td button { display: block; margin-block: 4px; white-space: nowrap; }
   .scanrow > input { flex-basis: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+
+.header-actions { display: flex; gap: 12px; align-items: center; }
+#appMenu { min-width: 44px; padding: 4px; font-size: 22px; }
+.app-dialog { width: min(calc(100% - 32px), 26rem); border: 1px solid var(--rule); border-radius: var(--radius); padding: 20px; background: var(--surface); color: var(--ink); }
+.app-dialog::backdrop { background: var(--scrim); }
+.app-dialog-actions { display: grid; gap: 8px; }
+.app-dialog-actions button { width: 100%; text-align: left; }
+.app-dialog li a { display: inline-flex; align-items: center; min-height: 44px; }
+#appMenu:hover { background: var(--primary); }
