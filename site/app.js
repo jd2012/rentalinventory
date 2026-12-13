@@ -737,7 +737,7 @@ function init(){
       const row = document.createElement('div');
       row.className = 'pending-row';
       const label = document.createElement('span');
-      label.textContent = rental.guestName+' · Age '+rental.guestAge+' · '+rental.gear.length+(rental.gear.length===1?' item':' items');
+      label.textContent = rental.guestName+' · '+rental.gear.length+(rental.gear.length===1?' item':' items');
       const open = document.createElement('button');
       open.textContent = 'Open';
       open.setAttribute('aria-label','Open rental for '+rental.guestName);
@@ -792,7 +792,7 @@ function init(){
       event.preventDefault();
       const form = event.currentTarget, values = Object.fromEntries(new FormData(form));
       runPending(form.querySelector('button'),async()=>{
-        await drafts('create',{...values,guestAge:Number(values.guestAge)});
+        await drafts('create',values);
         form.reset();
         pendingOffset = 0;
         setTab('pending');

@@ -622,7 +622,6 @@ function PendingWorkflow({initial, defaultDue, onChange, onBack}: {
 }) {
   const [page, setPage] = useState<'new' | 'list' | 'equipment' | 'review'>(initial);
   const [name, setName] = useState('');
-  const [age, setAge] = useState('');
   const [pass, setPass] = useState('');
   const [due, setDue] = useState(defaultDue);
   const [code, setCode] = useState('');
@@ -656,7 +655,7 @@ function PendingWorkflow({initial, defaultDue, onChange, onBack}: {
   }, [initial]);
 
   function newRental() {
-    setName('');setAge('');setPass('');setDue(defaultDue);setFeedback('');setPage('new');
+    setName('');setPass('');setDue(defaultDue);setFeedback('');setPage('new');
   }
 
   function updateGear(operation: 'add' | 'remove', gearId: string) {
@@ -698,13 +697,12 @@ function PendingWorkflow({initial, defaultDue, onChange, onBack}: {
         <RentalField label="Guest pass (optional)" value={pass} onChangeText={setPass} maxLength={120} />
         <SecondaryButton label="Scan guest pass" onPress={() => setScanning('pass')} />
         <RentalField label="Guest name" value={name} onChangeText={setName} maxLength={120} />
-        <RentalField label="Age" value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={3} />
         <RentalField label="Due back (YYYY-MM-DD)" value={due} onChangeText={setDue} maxLength={10} />
         <Text style={styles.note}>Guest details become part of the rental record.</Text>
         <AppLinks />
-        <PrimaryButton label="Save pending rental" disabled={busy || !name.trim() || !/^\d{1,3}$/.test(age) || !due}
+        <PrimaryButton label="Save pending rental" disabled={busy || !name.trim() || !due}
           onPress={() => void run(async () => {
-            await savePending('create',{guestName:name,guestAge:Number(age),passId:pass,dueDate:due});
+            await savePending('create',{guestName:name,passId:pass,dueDate:due});
             setPage('list');
             setFeedback('Pending rental saved.');
             onChange();
@@ -715,7 +713,7 @@ function PendingWorkflow({initial, defaultDue, onChange, onBack}: {
         <PrimaryButton label="New rental" disabled={busy} onPress={newRental} />
         {!busy && !records.length && <Text style={styles.subtitle}>No pending rentals</Text>}
         {records.map(record => <View key={record.id}>
-          <Text style={styles.subtitle}>{record.guestName} · Age {record.guestAge} · {record.gear.length} {record.gear.length === 1 ? 'item' : 'items'}</Text>
+          <Text style={styles.subtitle}>{record.guestName} · {record.gear.length} {record.gear.length === 1 ? 'item' : 'items'}</Text>
           <SecondaryButton label={`Open rental for ${record.guestName}`} onPress={() => void run(async () => {
             const opened = await savePending('detail',{id:record.id});
             setDraft(opened);setDue(opened.dueDate);setCode('');setPage('equipment');

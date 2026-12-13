@@ -31,7 +31,7 @@ async function auth(req,env,admin=false) {
   if (!await equalSecret(token,key)) throw new ApiError(admin?'Administrator access required.':'PIN rejected.',admin?403:401);
 }
 const inventorySelect=`SELECT gear_id AS gearId,gear_type AS gearType,size,size AS gearSize,end_of_life_date AS endOfLifeDate,end_of_life_date AS eolDate,status,notes,shop_id AS shopId,(SELECT name FROM shops WHERE shop_id=inventory.shop_id) AS shopName,updated_at AS updatedAt FROM inventory`;
-const rentalSelect=`SELECT rental_id AS id,rental_id AS rentalId,pass_id AS passId,out_time AS outTime,closed_time AS closedTime,status,due_date AS dueDate,notes,guest_name AS guestName,guest_age AS guestAge,shop_id AS shopId,(SELECT name FROM shops WHERE shop_id=rentals.shop_id) AS shopName FROM rentals`;
+const rentalSelect=`SELECT rental_id AS id,rental_id AS rentalId,pass_id AS passId,out_time AS outTime,closed_time AS closedTime,status,due_date AS dueDate,notes,guest_name AS guestName,shop_id AS shopId,(SELECT name FROM shops WHERE shop_id=rentals.shop_id) AS shopName FROM rentals`;
 const itemSelect=`SELECT i.item_id AS id,i.item_id AS itemId,i.rental_id AS rentalId,i.pass_id AS passId,i.gear_id AS gearId,COALESCE(v.gear_type,i.gear_type) AS gearType,v.size,v.size AS gearSize,v.end_of_life_date AS endOfLifeDate,v.status AS equipmentStatus,i.out_time AS outTime,i.return_time AS returnTime,i.status,i.notes,r.shop_id AS shopId,(SELECT name FROM shops WHERE shop_id=r.shop_id) AS shopName,r.due_date AS dueDate FROM rental_items i JOIN rentals r ON r.rental_id=i.rental_id LEFT JOIN inventory v ON v.gear_id=i.gear_id`;
 async function rows(env,sql,...args) { return (await env.DB.prepare(sql).bind(...args).all()).results || []; }
 async function first(env,sql,...args) { return env.DB.prepare(sql).bind(...args).first(); }
@@ -217,7 +217,7 @@ async function api(req,env,path,b) {
   }
   throw new ApiError('Not found.',404);
 }
-const pendingSelect = `SELECT id,guest_name AS guestName,guest_age AS guestAge,
+const pendingSelect = `SELECT id,guest_name AS guestName,
   pass_id AS passId,due_date AS dueDate,gear,revision FROM pending_rentals`;
 const pendingRecord = row => ({...row,gear:JSON.parse(row.gear)});
 async function pendingApi(env, operation, body) {
@@ -229,14 +229,13 @@ async function pendingApi(env, operation, body) {
   }
   if (operation === 'create') {
     const guestName = str(body.guestName,'guest name');
-    if (!Number.isInteger(body.guestAge) || body.guestAge < 0 || body.guestAge > 130) throw new ApiError('Enter an age between 0 and 130.');
     const passId = str(body.passId,'guest pass',120,false) || null;
     const dueDate = date(body.dueDate,'due date',true);
     if (dueDate < today(env)) throw new ApiError('Due date cannot be before today.');
     const id = 'r_'+crypto.randomUUID();
-    await statement(env,`INSERT INTO pending_rentals(id,shop_id,guest_name,guest_age,pass_id,due_date,created_at)
-      VALUES(?,?,?,?,?,?,?)`,id,shop,guestName,body.guestAge,passId,dueDate,new Date().toISOString()).run();
-    return {rental:{id,guestName,guestAge:body.guestAge,passId,dueDate,gear:[],revision:0}};
+    await statement(env,`INSERT INTO pending_rentals(id,shop_id,guest_name,pass_id,due_date,created_at)
+      VALUES(?,?,?,?,?,?)`,id,shop,guestName,passId,dueDate,new Date().toISOString()).run();
+    return {rental:{id,guestName,passId,dueDate,gear:[],revision:0}};
   }
   if (!['detail','add','remove','finish','discard'].includes(operation)) throw new ApiError('Not found.',404);
   const id = str(body.id,'rental ID');
@@ -264,8 +263,8 @@ async function pendingApi(env, operation, body) {
     // An internal reference lets passless rentals use the existing return and history APIs.
     const reference = draft.passId || id;
     const result = await env.DB.batch([
-      statement(env,`INSERT INTO rentals(rental_id,pass_id,out_time,status,due_date,shop_id,guest_name,guest_age)
-        SELECT id,?,?,'OUT',?,shop_id,guest_name,guest_age FROM pending_rentals WHERE `+guard,reference,now,dueDate,id,shop,revision),
+      statement(env,`INSERT INTO rentals(rental_id,pass_id,out_time,status,due_date,shop_id,guest_name)
+        SELECT id,?,?,'OUT',?,shop_id,guest_name FROM pending_rentals WHERE `+guard,reference,now,dueDate,id,shop,revision),
       statement(env,`INSERT INTO rental_items(item_id,rental_id,pass_id,gear_id,gear_type,out_time,status)
         SELECT 'i_'||lower(hex(randomblob(16))),p.id,?,g.value,v.gear_type,?,'OUT'
         FROM pending_rentals p JOIN json_each(p.gear) g LEFT JOIN inventory v ON v.gear_id=g.value

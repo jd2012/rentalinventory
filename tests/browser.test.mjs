@@ -11,7 +11,7 @@ test('browser checkout, persisted due date, return, inventory/admin, individual 
  mf=new Miniflare({modules:true,scriptPath:'worker/worker.js',compatibilityDate:'2026-08-06',d1Databases:['DB'],bindings:{MOUNTAIN_VILLAGE_PIN:'browser-shop',CANYONS_VILLAGE_PIN:'browser-shop',ADMIN_TOKEN:'browser-admin'}});
  const db=await mf.getD1Database('DB');
  const schema=await readFile('worker/schema.sql','utf8');for(const sql of schema.replace(/--[^\n]*/g,'').split(';').filter(s=>s.trim()))await db.prepare(sql).run();
- const migration=(await readFile('worker/migrations/0002_shared_workflows.sql','utf8'))+'\n'+(await readFile('worker/migrations/0003_resorts_shops.sql','utf8'))+'\n'+(await readFile('worker/migrations/0006_pending_rental_checkout.sql','utf8'));for(const sql of migration.replace(/--[^\n]*/g,'').match(/\s*(?:CREATE TRIGGER[\s\S]*?\nEND;|[^;]+;)/g))await db.prepare(sql.trim()).run();
+ const migration=(await readFile('worker/migrations/0002_shared_workflows.sql','utf8'))+'\n'+(await readFile('worker/migrations/0003_resorts_shops.sql','utf8'))+'\n'+(await readFile('worker/migrations/0006_pending_rental_checkout.sql','utf8'))+'\n'+(await readFile('worker/migrations/0007_remove_guest_age.sql','utf8'));for(const sql of migration.replace(/--[^\n]*/g,'').match(/\s*(?:CREATE TRIGGER[\s\S]*?\nEND;|[^;]+;)/g))await db.prepare(sql.trim()).run();
  server=createServer(async(req,res)=>{
   try{
    if(req.url.startsWith('/api/')){let body='';for await(const c of req)body+=c;const r=await mf.dispatchFetch('http://localhost'+req.url,{method:req.method,headers:req.headers,body:body||undefined});res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()));}
@@ -70,7 +70,7 @@ test('browser checkout, persisted due date, return, inventory/admin, individual 
  assert.equal(await page.locator('[aria-current=page]').textContent(),'New rental');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
  await page.getByLabel('Guest name',{exact:true}).fill('Browser Guest');
- await page.getByLabel('Age',{exact:true}).fill('12');
+ assert.equal(await page.getByLabel('Age',{exact:true}).count(),0);
  await page.locator('#pendingCreate').getByLabel('Due back',{exact:true}).fill('2099-02-02');
  await page.getByRole('button',{name:'Save pending rental'}).click();
  await page.getByRole('button',{name:'Open rental for Browser Guest'}).click();

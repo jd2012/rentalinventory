@@ -38,7 +38,6 @@ export type RentalItem = { id: string; rentalId: string; passId: string; gearId:
 export type PendingRental = {
   id: string;
   guestName: string;
-  guestAge: number;
   passId: string | null;
   dueDate: string;
   gear: string[];
