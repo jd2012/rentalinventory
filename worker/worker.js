@@ -31,7 +31,7 @@ async function auth(req,env,admin=false) {
   if (!await equalSecret(token,key)) throw new ApiError(admin?'Administrator access required.':'PIN rejected.',admin?403:401);
 }
 const inventorySelect=`SELECT gear_id AS gearId,gear_type AS gearType,size,size AS gearSize,end_of_life_date AS endOfLifeDate,end_of_life_date AS eolDate,status,notes,shop_id AS shopId,(SELECT name FROM shops WHERE shop_id=inventory.shop_id) AS shopName,updated_at AS updatedAt FROM inventory`;
-const rentalSelect=`SELECT rental_id AS id,rental_id AS rentalId,pass_id AS passId,out_time AS outTime,closed_time AS closedTime,status,due_date AS dueDate,notes,shop_id AS shopId,(SELECT name FROM shops WHERE shop_id=rentals.shop_id) AS shopName FROM rentals`;
+const rentalSelect=`SELECT rental_id AS id,rental_id AS rentalId,pass_id AS passId,out_time AS outTime,closed_time AS closedTime,status,due_date AS dueDate,notes,guest_name AS guestName,guest_age AS guestAge,shop_id AS shopId,(SELECT name FROM shops WHERE shop_id=rentals.shop_id) AS shopName FROM rentals`;
 const itemSelect=`SELECT i.item_id AS id,i.item_id AS itemId,i.rental_id AS rentalId,i.pass_id AS passId,i.gear_id AS gearId,COALESCE(v.gear_type,i.gear_type) AS gearType,v.size,v.size AS gearSize,v.end_of_life_date AS endOfLifeDate,v.status AS equipmentStatus,i.out_time AS outTime,i.return_time AS returnTime,i.status,i.notes,r.shop_id AS shopId,(SELECT name FROM shops WHERE shop_id=r.shop_id) AS shopName,r.due_date AS dueDate FROM rental_items i JOIN rentals r ON r.rental_id=i.rental_id LEFT JOIN inventory v ON v.gear_id=i.gear_id`;
 async function rows(env,sql,...args) { return (await env.DB.prepare(sql).bind(...args).all()).results || []; }
 async function first(env,sql,...args) { return env.DB.prepare(sql).bind(...args).first(); }
@@ -71,9 +71,23 @@ async function api(req,env,path,b) {
     env={...env,SHOP_ID:shopId};
   }
   const post=()=>{if(req.method!=='POST') throw new ApiError('POST required.',405);};
+  if(path.startsWith('/api/pending/')) {
+    post();
+    return pendingApi(env,path.slice('/api/pending/'.length),b);
+  }
   if(path==='/api/stats') {
     const counts=await first(env,`SELECT (SELECT COUNT(*) FROM rental_items i JOIN rentals r ON r.rental_id=i.rental_id WHERE i.status='OUT' AND r.shop_id=?) AS totalOut,(SELECT COUNT(*) FROM rentals WHERE status='OUT' AND shop_id=?) AS openRentals,(SELECT value FROM meta WHERE key=?) AS lastAction`,env.SHOP_ID,env.SHOP_ID,'last_action:'+env.SHOP_ID);
-    return {...counts,recentOut:(await rows(env,itemSelect+" WHERE i.status='OUT' AND r.shop_id=? ORDER BY i.out_time DESC LIMIT 10",env.SHOP_ID)).map(r=>overdue(r,env))};
+    const due = today(env), next = tomorrow(env);
+    const overview = await first(env,`SELECT
+      COUNT(CASE WHEN r.due_date=? THEN 1 END) AS dueToday,
+      COUNT(CASE WHEN r.due_date=? THEN 1 END) AS dueTomorrow,
+      COUNT(CASE WHEN r.due_date<? THEN 1 END) AS pastDue,
+      (SELECT COUNT(*) FROM pending_rentals WHERE shop_id=?) AS pending,
+      (SELECT COUNT(*) FROM inventory v WHERE v.shop_id=? AND v.status='ACTIVE'
+       AND NOT EXISTS(SELECT 1 FROM rental_items WHERE gear_id=v.gear_id AND status='OUT')) AS available
+      FROM rentals r WHERE r.shop_id=? AND EXISTS(SELECT 1 FROM rental_items WHERE rental_id=r.rental_id AND status='OUT')`,
+      due,next,due,env.SHOP_ID,env.SHOP_ID,env.SHOP_ID);
+    return {...counts,...overview,nextDueDate:next,recentOut:(await rows(env,itemSelect+" WHERE i.status='OUT' AND r.shop_id=? ORDER BY i.out_time DESC LIMIT 10",env.SHOP_ID)).map(r=>overdue(r,env))};
   }
   if(['/api/export.json','/api/export/json','/api/export.csv','/api/export'].includes(path)) {
     await auth(req,env,true);
@@ -129,7 +143,8 @@ async function api(req,env,path,b) {
   }
   if(path==='/api/inventory/search') {
     post(); const q='%'+str(b.q,'query',120,false)+'%'; const limit=integer(b.limit,50,200)||50; const offset=integer(b.offset,0,10000000);
-    const result=await rows(env,inventorySelect+' WHERE shop_id=? AND (gear_id LIKE ? OR gear_type LIKE ? OR size LIKE ?) ORDER BY gear_id LIMIT ? OFFSET ?',env.SHOP_ID,q,q,q,limit+1,offset);
+    const searchSelect = inventorySelect.replace(' FROM inventory', ", EXISTS(SELECT 1 FROM rental_items WHERE gear_id=inventory.gear_id AND status='OUT') AS checkedOut FROM inventory");
+    const result=await rows(env,searchSelect+' WHERE shop_id=? AND (gear_id LIKE ? OR gear_type LIKE ? OR size LIKE ?) ORDER BY gear_id LIMIT ? OFFSET ?',env.SHOP_ID,q,q,q,limit+1,offset);
     return {items:result.slice(0,limit),hasMore:result.length>limit};
   }
   if(['/api/inventory/gear','/api/inventory/get'].includes(path)) { post(); const gearId=str(b.gearId,'gearId'); const v=await inventory(env,gearId); return {inventory:v,item:v}; }
@@ -177,11 +192,11 @@ async function api(req,env,path,b) {
     post(); const passId=str(b.passId,'passId');
     if(!Array.isArray(b.itemIds) || !b.itemIds.length || b.itemIds.length>200) throw new ApiError('Select between 1 and 200 items to return.');
     const ids=[...new Set(b.itemIds.map(id=>str(id,'itemId')))];
-    const placeholders=ids.map(()=>'?').join(',');
-    const selected=await items(env,`i.item_id IN (${placeholders}) AND i.pass_id=?`,...ids,passId);
+    const selectedIds=JSON.stringify(ids);
+    const selected=await items(env,'i.item_id IN (SELECT value FROM json_each(?)) AND i.pass_id=?',selectedIds,passId);
     if(selected.length!==ids.length) throw new ApiError('Selected items do not belong to this pass and shop.',409);
     const now=new Date().toISOString();
-    const result=await env.DB.batch([statement(env,`UPDATE rental_items SET status='RETURNED',return_time=? WHERE item_id IN (${placeholders}) AND pass_id=? AND status='OUT' AND rental_id IN (SELECT rental_id FROM rentals WHERE shop_id=?) RETURNING item_id`,now,...ids,passId,env.SHOP_ID),action(env,'Returned selected items for pass '+passId)]);
+    const result=await env.DB.batch([statement(env,`UPDATE rental_items SET status='RETURNED',return_time=? WHERE item_id IN (SELECT value FROM json_each(?)) AND pass_id=? AND status='OUT' AND rental_id IN (SELECT rental_id FROM rentals WHERE shop_id=?) RETURNING item_id`,now,selectedIds,passId,env.SHOP_ID),action(env,'Returned selected items for pass '+passId)]);
     return {ok:true,returned:result[0].results.length};
   }
   if(path==='/api/return/scan') {
@@ -201,6 +216,78 @@ async function api(req,env,path,b) {
     return {ok:true,returned:result[0].results.length};
   }
   throw new ApiError('Not found.',404);
+}
+const pendingSelect = `SELECT id,guest_name AS guestName,guest_age AS guestAge,
+  pass_id AS passId,due_date AS dueDate,gear,revision FROM pending_rentals`;
+const pendingRecord = row => ({...row,gear:JSON.parse(row.gear)});
+async function pendingApi(env, operation, body) {
+  const shop = env.SHOP_ID;
+  if (operation === 'list') {
+    const offset = integer(body.offset,0,10000000);
+    const records = await rows(env,pendingSelect+' WHERE shop_id=? ORDER BY created_at,id LIMIT 51 OFFSET ?',shop,offset);
+    return {rentals:records.slice(0,50).map(pendingRecord),hasMore:records.length>50};
+  }
+  if (operation === 'create') {
+    const guestName = str(body.guestName,'guest name');
+    if (!Number.isInteger(body.guestAge) || body.guestAge < 0 || body.guestAge > 130) throw new ApiError('Enter an age between 0 and 130.');
+    const passId = str(body.passId,'guest pass',120,false) || null;
+    const dueDate = date(body.dueDate,'due date',true);
+    if (dueDate < today(env)) throw new ApiError('Due date cannot be before today.');
+    const id = 'r_'+crypto.randomUUID();
+    await statement(env,`INSERT INTO pending_rentals(id,shop_id,guest_name,guest_age,pass_id,due_date,created_at)
+      VALUES(?,?,?,?,?,?,?)`,id,shop,guestName,body.guestAge,passId,dueDate,new Date().toISOString()).run();
+    return {rental:{id,guestName,guestAge:body.guestAge,passId,dueDate,gear:[],revision:0}};
+  }
+  if (!['detail','add','remove','finish','discard'].includes(operation)) throw new ApiError('Not found.',404);
+  const id = str(body.id,'rental ID');
+  const record = await first(env,pendingSelect+' WHERE id=? AND shop_id=?',id,shop);
+  if (!record) {
+    const activated = operation === 'finish' && await first(env,rentalSelect+' WHERE rental_id=? AND shop_id=? AND guest_name IS NOT NULL',id,shop);
+    if (activated) return {rental:activated};
+    throw new ApiError('Pending rental not found. Refresh pending rentals.',404);
+  }
+  const draft = pendingRecord(record);
+  if (operation === 'detail') return {rental:draft};
+  const revision = body.revision;
+  if (revision !== draft.revision) throw new ApiError('Pending rental changed. Reopen it to see the latest equipment.',409);
+  const guard = 'id=? AND shop_id=? AND revision=?';
+  if (operation === 'discard') {
+    const result = await statement(env,'DELETE FROM pending_rentals WHERE '+guard,id,shop,revision).run();
+    if (!result.meta.changes) throw new ApiError('Pending rental changed. Reopen it to continue.',409);
+    return {ok:true};
+  }
+  if (operation === 'finish') {
+    if (!draft.gear.length) throw new ApiError('Add equipment before checkout.');
+    const dueDate = date(body.dueDate ?? draft.dueDate,'due date',true);
+    if (dueDate < today(env)) throw new ApiError('Due date cannot be before today.');
+    const now = new Date().toISOString();
+    // An internal reference lets passless rentals use the existing return and history APIs.
+    const reference = draft.passId || id;
+    const result = await env.DB.batch([
+      statement(env,`INSERT INTO rentals(rental_id,pass_id,out_time,status,due_date,shop_id,guest_name,guest_age)
+        SELECT id,?,?,'OUT',?,shop_id,guest_name,guest_age FROM pending_rentals WHERE `+guard,reference,now,dueDate,id,shop,revision),
+      statement(env,`INSERT INTO rental_items(item_id,rental_id,pass_id,gear_id,gear_type,out_time,status)
+        SELECT 'i_'||lower(hex(randomblob(16))),p.id,?,g.value,v.gear_type,?,'OUT'
+        FROM pending_rentals p JOIN json_each(p.gear) g LEFT JOIN inventory v ON v.gear_id=g.value
+        WHERE p.id=? AND p.shop_id=? AND p.revision=?`,reference,now,id,shop,revision),
+      statement(env,'DELETE FROM pending_rentals WHERE '+guard,id,shop,revision),
+    ]);
+    if (!result[0].meta.changes) throw new ApiError('Pending rental changed. Reopen it to continue.',409);
+    return {rental:await rental(env,id)};
+  }
+  const gearId = str(body.gearId,'equipment barcode');
+  if (operation === 'add' && !draft.gear.includes(gearId)) {
+    const item = await inventory(env,gearId);
+    if (!item) throw new ApiError('Register this equipment in inventory before checkout.',404);
+    if (item.status !== 'ACTIVE') throw new ApiError(`Equipment is ${item.status}.`,409);
+    if (await first(env,"SELECT 1 FROM rental_items WHERE gear_id=? AND status='OUT'",gearId)) throw new ApiError('Equipment is already checked out.',409);
+    if (draft.gear.length >= 200) throw new ApiError('A pending rental can contain up to 200 items.');
+    draft.gear.push(gearId);
+  }
+  if (operation === 'remove') draft.gear = draft.gear.filter(code => code !== gearId);
+  const result = await statement(env,'UPDATE pending_rentals SET gear=?,revision=revision+1 WHERE '+guard,JSON.stringify(draft.gear),id,shop,revision).run();
+  if (!result.meta.changes) throw new ApiError('Pending rental changed. Reopen it to continue.',409);
+  return {rental:{...draft,revision:revision+1}};
 }
 function csvCell(v) { let s=String(v??''); if(/^[=+@\-\t\r]/.test(s)) s="'"+s; return '"'+s.replaceAll('"','""')+'"'; }
 export default {

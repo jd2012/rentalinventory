@@ -19,7 +19,7 @@ before(async()=>{
  // D1 exec expects each line to be a complete statement. Use prepared statements for triggers.
  const schema=await readFile('worker/schema.sql','utf8');
  for(const sql of schema.replace(/--[^\n]*/g,'').split(';').filter(s=>s.trim())) await db.prepare(sql).run();
- const migration=(await readFile('worker/migrations/0002_shared_workflows.sql','utf8'))+'\n'+(await readFile('worker/migrations/0003_resorts_shops.sql','utf8'));
+ const migration=(await readFile('worker/migrations/0002_shared_workflows.sql','utf8'))+'\n'+(await readFile('worker/migrations/0003_resorts_shops.sql','utf8'))+'\n'+(await readFile('worker/migrations/0006_pending_rental_checkout.sql','utf8'));
  const parts=migration.replace(/--[^\n]*/g,'').match(/\s*(?:CREATE TRIGGER[\s\S]*?\nEND;|[^;]+;)/g);
  for(const sql of parts) await db.prepare(sql.trim()).run();
 });
@@ -89,7 +89,7 @@ test('migration preserves legacy history, fills missing inventory and closes com
   const schema=await readFile('worker/schema.sql','utf8');for(const sql of schema.replace(/--[^\n]*/g,'').split(';').filter(s=>s.trim()))await old.prepare(sql).run();
   await old.prepare("INSERT INTO rentals VALUES ('legacy','PASS','2025-01-01',NULL,'OUT')").run();
   await old.prepare("INSERT INTO rental_items VALUES ('old-item','legacy','PASS','OLD-SKI','Ski','2025-01-01','2025-01-02','RETURNED')").run();
-  const migration=(await readFile('worker/migrations/0002_shared_workflows.sql','utf8'))+'\n'+(await readFile('worker/migrations/0003_resorts_shops.sql','utf8'));for(const sql of migration.replace(/--[^\n]*/g,'').match(/\s*(?:CREATE TRIGGER[\s\S]*?\nEND;|[^;]+;)/g))await old.prepare(sql.trim()).run();
+  const migration=(await readFile('worker/migrations/0002_shared_workflows.sql','utf8'))+'\n'+(await readFile('worker/migrations/0003_resorts_shops.sql','utf8'))+'\n'+(await readFile('worker/migrations/0006_pending_rental_checkout.sql','utf8'));for(const sql of migration.replace(/--[^\n]*/g,'').match(/\s*(?:CREATE TRIGGER[\s\S]*?\nEND;|[^;]+;)/g))await old.prepare(sql.trim()).run();
   assert.equal((await old.prepare("SELECT status FROM rentals WHERE rental_id='legacy'").first()).status,'CLOSED');
   assert.equal((await old.prepare("SELECT due_date FROM rentals WHERE rental_id='legacy'").first()).due_date,null);
   assert.equal((await old.prepare("SELECT gear_id FROM inventory WHERE gear_id='OLD-SKI'").first()).gear_id,'OLD-SKI');
@@ -185,4 +185,43 @@ test('returning a historical assignment cannot return the same gear on a newer r
  assert.equal((await ok('/api/return/preview',{code:'HISTORY-GEAR'})).rental.id,current.id);
  assert.equal((await ok('/api/return/selected',{passId:old.passId,itemIds:[original.id]})).returned,0);
  assert.equal((await ok('/api/rentals/detail',{rentalId:current.id})).items[0].status,'OUT');
+});
+
+test('pending rentals support passless checkout, shop isolation, revision checks and atomic activation', async()=>{
+ const other={authorization:'Bearer test-canyon','x-shop-id':'canyons-village'};
+ const dueDate='2099-03-01';
+ const input={guestName:'Test Guest',guestAge:0,dueDate};
+ const pending=(operation,body,headers)=>ok('/api/pending/'+operation,body,headers);
+ const draft=(await pending('create',input)).rental;
+ assert.equal(draft.passId,null);
+ assert.equal((await pending('list',{},other)).rentals.length,0);
+ assert.equal((await call('/api/pending/detail',{id:draft.id},other)).status,404);
+ assert.equal((await call('/api/pending/finish',draft)).status,400);
+ await create('PENDING-SKI-A');await create('PENDING-SKI-B');
+ const update=(operation,record,gearId)=>pending(operation,{id:record.id,revision:record.revision,gearId});
+ const a=(await update('add',draft,'PENDING-SKI-A')).rental;
+ assert.equal((await call('/api/pending/add',{id:draft.id,revision:0,gearId:'PENDING-SKI-B'})).status,409);
+ const both=(await update('add',a,'PENDING-SKI-B')).rental;
+ const one=(await update('remove',both,'PENDING-SKI-A')).rental;
+ assert.deepEqual(one.gear,['PENDING-SKI-B']);
+ const staged=(await update('add',one,'PENDING-SKI-A')).rental;
+ const competing=await open('PENDING-COMPETITOR');
+ assert.equal((await add(competing,'PENDING-SKI-A')).status,200);
+ assert.equal((await call('/api/pending/finish',staged)).status,409);
+ assert.equal(await db.prepare('SELECT 1 FROM rentals WHERE rental_id=?').bind(draft.id).first(),null);
+ assert.equal((await pending('detail',{id:draft.id})).rental.gear.length,2);
+ await ok('/api/return/scan',{code:'PENDING-SKI-A'});
+ const activated=(await pending('finish',staged)).rental;
+ assert.equal(activated.id,draft.id);
+ assert.equal(activated.guestName,'Test Guest');
+ assert.equal(activated.guestAge,0);
+ assert.equal((await pending('finish',staged)).rental.id,draft.id);
+ const detail=await ok('/api/return/preview',{code:'PENDING-SKI-B'});
+ assert.equal(detail.items.length,2);
+ await ok('/api/return/selected',{passId:detail.passId,itemIds:detail.items.map(item=>item.id)});
+ assert.equal((await ok('/api/rentals/detail',{rentalId:draft.id})).rental.status,'CLOSED');
+ const withPass=(await pending('create',{...input,passId:'PENDING-PASS'})).rental;
+ assert.equal(withPass.passId,'PENDING-PASS');
+ await pending('discard',withPass);
+ assert.equal((await pending('list',{})).rentals.length,0);
 });

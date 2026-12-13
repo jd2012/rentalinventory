@@ -1,3 +1,34 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rental Inventory Privacy Policy</title><style>body{font:17px/1.65 system-ui,sans-serif;color:#18252f;background:#f6f7f9;margin:0}main{max-width:720px;margin:56px auto;padding:32px;background:white;border-radius:16px}a{color:#145ca0}h1,h2{line-height:1.2}@media(max-width:760px){main{margin:16px;padding:24px}}</style></head>
-<body><main><h1>Rental Inventory Privacy Policy</h1><p>Effective November 14, 2026</p><p>This policy describes information handled by the Rental Inventory companion app and its rental-management service, operated by Joseph Kirven. The app is intended for staff at participating rental shops.</p><h2>Information used by the service</h2><p>The app sends selected resort and shop identifiers, a shop PIN for authentication, guest pass barcode values, equipment barcode values, and rental actions to the rental-management backend. Rental records can include equipment type and size, checkout and return times, due dates, status, and notes entered through the related management website. These records support checkouts, returns, inventory lookup, and rental history.</p><h2>Camera access</h2><p>The camera reads barcodes on the device. The app sends decoded barcode values when needed for a rental action. It does not upload camera photographs or video as part of barcode scanning. You can enter a barcode manually instead.</p><h2>Storage on your device</h2><p>The mobile app saves your selected shop locally so it can restore that selection on a later launch. The mobile app holds the entered shop PIN in memory for the current session. The related website uses browser storage for its sign-in token. Device and browser settings allow you to clear local app or website data.</p><h2>Hosting and access</h2><p>Requests use HTTPS. The service uses Cloudflare Workers and D1 to process requests and store rental records. Hosting and service logs may contain technical request or error information used to operate and troubleshoot the service. Shop authentication and administrator controls restrict access to rental operations and management tools.</p><h2>Advertising and tracking</h2><p>The app has no advertising, cross-app tracking, or advertising analytics integration. Rental information is used for rental-management functionality, rather than advertising.</p><h2>Retention and requests</h2><p>Rental and equipment records remain in the service until removed through authorized management processes. The app does not automatically delete rental history after a return. Contact the responsible rental shop or support to request access, correction, or deletion of a record. Requests are reviewed with the shop, including any operational or recordkeeping requirements.</p><h2>Children</h2><p>The app is designed for rental-shop staff rather than for children to use independently. A guest pass may relate to a rental for a child; staff should enter only information needed to manage the rental.</p><h2>Contact and updates</h2><p>For privacy questions, email <a href="mailto:Support@rentals.jd2012.work">Support@rentals.jd2012.work</a>. Please avoid sending shop PINs or unnecessary guest details. Changes to this policy will be published on this page with an updated effective date.</p><p><a href="support.html">Support</a> · <a href="/">Rental Inventory website</a></p></main></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rental Inventory Privacy Policy</title>
+  <style>
+    body{font:17px/1.65 system-ui,sans-serif;color:#18252f;background:#f6f7f9;margin:0}
+    main{max-width:720px;margin:56px auto;padding:32px;background:white;border-radius:16px}
+    a{color:#145ca0}h1,h2{line-height:1.2}
+    @media(max-width:760px){main{margin:16px;padding:24px}}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Rental Inventory Privacy Policy</h1>
+  <p>This policy covers the Rental Inventory staff app and website operated by Joseph Kirven for participating rental shops.</p>
+  <h2>Information used for rentals</h2>
+  <p>When shop staff create a pending rental, they enter the guest's name, age in years, due date, and, if supplied, a guest-pass barcode. Staff scan or type equipment barcodes. A pass-only checkout uses a guest-pass barcode. The service stores rental identifiers, assigned equipment, status, due dates, checkout and return times, and any notes authorized staff enter. Staff use these records to identify rentals, assign equipment, process returns, check availability, and review history.</p>
+  <h2>Staff sign-in and device storage</h2>
+  <p>The service receives the selected resort and shop and authenticates requests using a shared shop PIN. Database administration uses a separate credential. The mobile app stores the selected shop on the device and holds the PIN in memory for the session. The website uses browser storage for the shop sign-in credential. You can clear saved app or site data in device or browser settings.</p>
+  <h2>Camera scanning</h2>
+  <p>The mobile app requests camera access for barcode scanning. It reads barcodes on the device and sends decoded barcode values to the service when staff perform a rental action. The barcode scanner does not upload camera images or video. Staff can type a barcode without granting camera access or revoke camera access in device settings.</p>
+  <h2>Hosting, access, and sharing</h2>
+  <p>The app and website send requests over HTTPS to the rental service. Cloudflare Workers processes requests and Cloudflare D1 stores rental data. Hosting and operational logs may contain technical request and error information. Staff with a shop PIN can work with records for that shop. Authorized administrators can access and export records across shops to manage the service. The app and website do not use rental records for advertising or cross-app tracking.</p>
+  <h2>Retention and privacy requests</h2>
+  <p>Pending rental details are kept until staff discard the draft or activate the rental. At activation, the details move into the rental record. Returning equipment preserves rental and assignment history. The service does not automatically delete records on a fixed schedule. Authorized administrators can delete eligible records that have no outstanding equipment. Exports are separate copies.</p>
+  <p>Contact the rental shop responsible for the record or email <a href="mailto:Support@rentals.jd2012.work">Support@rentals.jd2012.work</a> to ask about your information, request access, correction or deletion, or withdraw permission where applicable. Please omit shop PINs and unnecessary guest details. Requests are reviewed with the responsible shop under applicable requirements.</p>
+  <h2>Children's information</h2>
+  <p>Rental Inventory is operated by rental-shop staff. A rental entered by staff may concern a child and include the child's name, age and optional guest-pass barcode. A parent or guardian can contact the responsible shop or the support address above about that record. Staff should avoid adding unrelated personal information to notes.</p>
+  <p><a href="support.html">Support</a> · <a href="/">Rental Inventory website</a></p>
+</main>
+</body>
+</html>

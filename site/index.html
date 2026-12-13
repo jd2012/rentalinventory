@@ -3,25 +3,28 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>Kids Rental Tracker</title>
+  <title>Rental Inventory</title>
   <link rel="icon" type="image/png" href="./app-icon.png"/>
   <link rel="apple-touch-icon" href="./app-icon.png"/>
-  <link rel="stylesheet" href="./styles.css?v=7"/>
+  <link rel="stylesheet" href="./styles.css?v=8"/>
 </head>
 <body>
   <div id="locationModal" class="modal show" role="dialog" aria-modal="true" aria-labelledby="locationTitle">
-    <div class="modal-card"><h1 id="locationTitle">Select a resort</h1><div id="locationChoices">Loading locations…</div></div>
+    <div class="modal-card"><h1 id="locationTitle">Select a resort</h1><div id="locationChoices">Loading locations…</div><p><a href="./privacy.html">Privacy policy</a></p></div>
   </div>
   <header class="topbar">
     <div>
-      <div class="brand-title">Kids Rental Tracker</div>
+      <div class="brand-title">Rental Inventory</div>
       <div id="selectedLocation" class="brand-sub">Choose your resort and shop</div><button id="changeShop" type="button">Change shop</button>
     </div>
-    <div id="dbStatus" class="status">Loading…</div>
+    <div id="dbStatus" class="status" role="status">Loading…</div>
   </header>
 
-  <nav class="tabs">
-    <button class="tab active" data-tab="checkout">Check Out</button>
+  <nav class="tabs" aria-label="Rental operations">
+    <button class="tab active" data-tab="dashboard" aria-current="page">Dashboard</button>
+    <button class="tab" data-tab="new" hidden>New rental</button>
+    <button class="tab" data-tab="pending" hidden>Pending rentals</button>
+    <button class="tab" data-tab="checkout">Check Out</button>
     <button class="tab" data-tab="return">Return</button>
     <button class="tab" data-tab="lookup">Lookup</button>
     <button class="tab" data-tab="inventory">Inventory &amp; labels</button>
@@ -29,15 +32,66 @@
   </nav>
 
   <main class="main">
+    <section id="tab-dashboard" class="panel active">
+      <h1>Overview</h1>
+      <dl class="overview-metrics">
+        <div><dt>Items out</dt><dd id="overviewOut">—</dd></div>
+        <div><dt>Due today</dt><dd id="overviewToday">—</dd></div>
+        <div><dt>Due tomorrow</dt><dd id="overviewTomorrow">—</dd></div>
+      </dl>
+      <div class="row"><button class="primary" id="overviewNew" hidden>New rental</button> <button id="overviewReturn">Return equipment</button></div>
+      <section class="card overview-section">
+        <h2>Inventory utilization</h2>
+        <progress id="overviewUtilization" aria-label="Share of in-service equipment checked out" max="1" value="0"></progress>
+        <p>Checked out <strong id="overviewChecked">—</strong> · Available <strong id="overviewAvailable">—</strong></p>
+      </section>
+      <section class="card"><h2>Rental queue</h2>
+        <p>Past due rentals <strong id="overviewPast">—</strong></p>
+        <button id="overviewPending" hidden>Pending rentals</button>
+      </section>
+    </section>
+    <section id="tab-new" class="panel">
+      <h1>New rental</h1>
+      <form id="pendingCreate" class="card pending-form">
+        <label>Guest pass (optional)<input name="passId" maxlength="120" autocomplete="off"></label>
+        <label>Guest name<input name="guestName" maxlength="120" required autocomplete="off"></label>
+        <label>Age<input name="guestAge" type="number" min="0" max="130" required></label>
+        <label>Due back<input name="dueDate" type="date" required></label>
+        <p class="hint">Guest details become part of the rental record. <a href="./privacy.html">Privacy policy</a></p>
+        <button class="primary">Save pending rental</button>
+      </form>
+    </section>
+    <section id="tab-pending" class="panel">
+      <h1>Pending rentals</h1>
+      <button id="pendingNew" class="primary">New rental</button>
+      <div id="pendingList" class="card overview-section"></div>
+      <div class="row"><button id="pendingPrev" disabled>Previous</button><button id="pendingNext" disabled>Next</button></div>
+    </section>
+    <section id="tab-pending-equipment" class="panel">
+      <h1 id="pendingGuest" tabindex="-1">Equipment assignment</h1>
+      <form id="pendingAdd" class="card pending-form">
+        <label>Equipment barcode<input name="gearId" maxlength="120" required autocomplete="off"></label>
+        <button class="primary">Add equipment</button>
+      </form>
+      <h2>Assigned equipment</h2><div id="pendingGear" class="card"></div>
+      <div class="row"><button id="pendingReview" class="primary">Review checkout</button><button id="pendingBack">Back to pending</button><button id="pendingDiscard">Discard pending rental</button></div>
+    </section>
+    <section id="tab-pending-review" class="panel">
+      <h1 id="pendingReviewTitle" tabindex="-1">Review checkout</h1>
+      <p id="pendingSummary"></p>
+      <ul id="pendingReviewGear"></ul>
+      <form id="pendingFinish" class="pending-form"><label>Due back<input name="dueDate" type="date" required></label><button class="primary">Finish rental</button></form>
+      <button id="pendingEdit">Back to equipment</button>
+    </section>
     <!-- CHECKOUT -->
-    <section id="tab-checkout" class="panel active">
+    <section id="tab-checkout" class="panel">
       <div class="grid2">
         <div class="card">
           <h2>1) Scan Lift Pass</h2>
           <p class="hint">Scan the lift pass barcode to identify the guest. This opens the latest “OUT” rental for that pass, or creates a new one.</p>
 
           <div class="scanrow">
-            <input id="coPass" class="scan" placeholder="Scan PassID (barcode)"/>
+            <input id="coPass" aria-label="Guest pass barcode" class="scan" placeholder="Scan PassID (barcode)"/>
             <button id="coClearPass" class="secondary">Clear</button>
           </div>
 
@@ -70,7 +124,7 @@
           <p class="hint">Scan each gear inventory barcode. Confirm each item before adding it. Already assigned equipment must be returned before reassignment.</p>
 
           <div class="scanrow">
-            <input id="coGear" class="scan" placeholder="Scan GearID (inventory barcode)" disabled/>
+            <input id="coGear" aria-label="Equipment barcode" class="scan" placeholder="Scan GearID (inventory barcode)" disabled/>
             <button id="coClearGear" class="secondary" disabled>Clear</button>
           </div>
 
@@ -93,7 +147,7 @@
           <p class="hint">Scan a GearID to return a single item, or scan a PassID to show everything OUT for that pass.</p>
 
           <div class="scanrow">
-            <input id="reScan" class="scan" placeholder="Scan GearID or PassID"/>
+            <input id="reScan" aria-label="Equipment or guest pass barcode" class="scan" placeholder="Scan GearID or PassID"/>
             <button id="reClear" class="secondary">Clear</button>
           </div>
 
@@ -209,7 +263,7 @@
   </main>
 
   <footer class="footer">
-    <div>Scan-first workflow • Lift Pass ⇄ Gear</div>
+    <div><a href="./privacy.html">Privacy policy</a> · <a href="./support.html">Support</a></div>
     <div>Shared rental database • Internet required</div>
   </footer>
 
@@ -228,7 +282,7 @@
   <script src="./config.js?v=5"></script>
   <script src="./vendor/JsBarcode.all.min.js"></script>
   <script src="./labels.js"></script>
-  <script src="./app.js?v=12"></script>
+  <script src="./app.js?v=13"></script>
 <!-- PIN Modal -->
 <div id="pinModal" class="modal" role="dialog" aria-modal="true">
   <div class="modal-card">

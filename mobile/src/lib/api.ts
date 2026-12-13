@@ -1,4 +1,4 @@
-import type { GearItem, Rental, Stats, RentalItem } from '../types';
+import type { GearItem, Rental, Stats, RentalItem, PendingRental } from '../types';
 
 const API_CANDIDATES = [
   process.env.EXPO_PUBLIC_API_BASE_URL,
@@ -60,7 +60,9 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
 
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
-      throw new Error(detail || `HTTP ${response.status}`);
+      let message = detail;
+      try { message = JSON.parse(detail).error || detail; } catch { }
+      throw new Error(message || `HTTP ${response.status}`);
     }
 
     return response.json() as Promise<T>;
@@ -155,4 +157,20 @@ export async function previewReturn(code: string) {
 }
 export async function returnSelectedItems(passId: string, itemIds: string[]) {
   return request<{ ok: true; returned: number }>('/api/return/selected', { passId, itemIds });
+}
+
+export function listPending(offset: number) {
+  return request<{rentals: PendingRental[]; hasMore: boolean}>('/api/pending/list', {offset});
+}
+
+export async function savePending(operation: 'create' | 'detail' | 'add' | 'remove', body: Partial<PendingRental> & {gearId?: string}) {
+  return (await request<{rental: PendingRental}>('/api/pending/'+operation, body)).rental;
+}
+
+export async function closePending(operation: 'finish' | 'discard', draft: PendingRental, dueDate?: string) {
+  await request('/api/pending/'+operation, {id:draft.id,revision:draft.revision,dueDate});
+}
+
+export async function searchInventory(q: string, offset: number) {
+  return request<{items: {gearId: string; gearType: string; size: string; status: string; checkedOut: boolean}[]; hasMore: boolean}>('/api/inventory/search', {q,offset});
 }

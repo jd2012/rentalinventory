@@ -193,3 +193,13 @@ button:not(:disabled):active{transform:scale(.98)}.primary{background:#2459bd;co
 h3,.kpi-label{text-transform:none;letter-spacing:0}.modal-card{max-height:90vh;overflow:auto}.modal-actions{flex-wrap:wrap}.rentalBox{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 @media(max-width:650px){.main{padding:12px}.topbar{padding:12px;gap:8px;flex-wrap:wrap}.tabs{padding:8px}.tab{flex:1 1 auto}.scanrow>input{flex-basis:100%}.footer{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){button{transition:none}button:not(:disabled):active{transform:none}}
+
+.overview-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.overview-metrics div { background: var(--card, white); padding: 12px; border: 1px solid var(--line,#d6dde5); border-radius: 8px; }
+.overview-metrics dd { margin: 4px 0 0; font-size: 1.6rem; font-weight: 700; }
+.overview-section { margin-block: 16px; }
+#overviewUtilization { width: 100%; max-width: 720px; }
+.pending-form { display: grid; gap: 12px; max-width: 520px; margin-block: 12px; }
+.pending-form label { display: grid; gap: 5px; font-weight: 600; }
+.pending-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; overflow-wrap: anywhere; }
+.pending-row + .pending-row { border-top: 1px solid var(--line,#d6dde5); }

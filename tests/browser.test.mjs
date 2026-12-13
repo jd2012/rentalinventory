@@ -11,7 +11,7 @@ test('browser checkout, persisted due date, return, inventory/admin, individual 
  mf=new Miniflare({modules:true,scriptPath:'worker/worker.js',compatibilityDate:'2026-08-06',d1Databases:['DB'],bindings:{MOUNTAIN_VILLAGE_PIN:'browser-shop',CANYONS_VILLAGE_PIN:'browser-shop',ADMIN_TOKEN:'browser-admin'}});
  const db=await mf.getD1Database('DB');
  const schema=await readFile('worker/schema.sql','utf8');for(const sql of schema.replace(/--[^\n]*/g,'').split(';').filter(s=>s.trim()))await db.prepare(sql).run();
- const migration=(await readFile('worker/migrations/0002_shared_workflows.sql','utf8'))+'\n'+(await readFile('worker/migrations/0003_resorts_shops.sql','utf8'));for(const sql of migration.replace(/--[^\n]*/g,'').match(/\s*(?:CREATE TRIGGER[\s\S]*?\nEND;|[^;]+;)/g))await db.prepare(sql.trim()).run();
+ const migration=(await readFile('worker/migrations/0002_shared_workflows.sql','utf8'))+'\n'+(await readFile('worker/migrations/0003_resorts_shops.sql','utf8'))+'\n'+(await readFile('worker/migrations/0006_pending_rental_checkout.sql','utf8'));for(const sql of migration.replace(/--[^\n]*/g,'').match(/\s*(?:CREATE TRIGGER[\s\S]*?\nEND;|[^;]+;)/g))await db.prepare(sql.trim()).run();
  server=createServer(async(req,res)=>{
   try{
    if(req.url.startsWith('/api/')){let body='';for await(const c of req)body+=c;const r=await mf.dispatchFetch('http://localhost'+req.url,{method:req.method,headers:req.headers,body:body||undefined});res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()));}
@@ -33,6 +33,7 @@ test('browser checkout, persisted due date, return, inventory/admin, individual 
  await page.locator('#inventoryQuery').fill('SKI-TEST-015');await page.locator('#inventoryFeedback').getByText('Showing 1 items',{exact:false}).waitFor();assert.equal(await page.locator('#inventoryRows .item').count(),1);
  await page.locator('#inventoryQuery').fill('NOT-A-BARCODE');await page.locator('#inventoryFeedback').getByText('No matches',{exact:false}).waitFor();assert.equal(await page.locator('#inventoryRows .item').count(),0);
  await page.locator('#clearInventorySearch').click();await page.locator('#inventoryRows .item').nth(30).waitFor();
+ await page.locator('#labelMode').selectOption('sheet');
  await page.locator('#selectPage').click();await page.locator('#printSelected').click();
  assert.equal(await page.frameLocator('#labelPreview').locator('.sheet').count(),2);assert.equal(await page.frameLocator('#labelPreview').locator('svg').count(),31);
  const codes=await page.frameLocator('#labelPreview').locator('.label strong').allTextContents();assert.equal(new Set(codes).size,31);
@@ -60,6 +61,32 @@ test('browser checkout, persisted due date, return, inventory/admin, individual 
  await deleteRow.getByRole('button',{name:'Delete',exact:true}).click();await page.locator('#modalNo').click();assert.ok(await db.prepare("SELECT 1 FROM inventory WHERE gear_id='CANYON-BROWSER'").first());
  await deleteRow.getByRole('button',{name:'Delete',exact:true}).click();await page.locator('#modalYes').click();await deleteRow.waitFor({state:'detached'});
  assert.equal(await db.prepare("SELECT 1 FROM inventory WHERE gear_id='CANYON-BROWSER'").first(),null);
+ await page.getByRole('button',{name:'Dashboard',exact:true}).click();
+ await page.getByRole('heading',{name:'Overview'}).waitFor();
+ await page.screenshot({path:'test-results/dashboard.png',fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('#overviewNew').focus();
+ await page.keyboard.press('Enter');
+ assert.equal(await page.locator('[aria-current=page]').textContent(),'New rental');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
+ await page.getByLabel('Guest name',{exact:true}).fill('Browser Guest');
+ await page.getByLabel('Age',{exact:true}).fill('12');
+ await page.locator('#pendingCreate').getByLabel('Due back',{exact:true}).fill('2099-02-02');
+ await page.getByRole('button',{name:'Save pending rental'}).click();
+ await page.getByRole('button',{name:'Open rental for Browser Guest'}).click();
+ const field=page.locator('#pendingAdd').getByLabel('Equipment barcode');
+ await field.waitFor();
+ assert.equal(await field.evaluate(element=>element===document.activeElement),true);
+ await db.prepare("INSERT INTO inventory(gear_id,gear_type,status,shop_id) VALUES('CANYON-PENDING','Ski','ACTIVE','canyons-village')").run();
+ await field.fill('CANYON-PENDING');await field.press('Enter');
+ await page.locator('#pendingGear').getByText('CANYON-PENDING',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Review checkout'}).click();
+ await page.locator('#pendingReviewTitle').waitFor();
+ assert.equal(await page.locator('#pendingReviewTitle').evaluate(element=>element===document.activeElement),true);
+ await page.screenshot({path:'test-results/pending-mobile-web.png',fullPage:true});
+ await page.locator('#pendingFinish').getByRole('button',{name:'Finish rental'}).click();
+ await page.getByText('Rental activated',{exact:true}).waitFor();
+ assert.equal((await db.prepare("SELECT due_date FROM rentals WHERE guest_name='Browser Guest'").first()).due_date,'2099-02-02');
  assert.deepEqual(errors,[]);
  await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'Inventory & labels',exact:true}).click();await page.screenshot({path:'test-results/mobile-web.png',fullPage:true});
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));if(mf)await mf.dispose();}

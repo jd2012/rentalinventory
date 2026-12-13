@@ -25,6 +25,22 @@ export type Stats = {
   totalOut: number;
   openRentals: number;
   lastAction: string;
+  dueToday?: number;
+  dueTomorrow?: number;
+  pastDue?: number;
+  available?: number;
+  pending?: number;
+  nextDueDate?: string;
 };
 
 export type RentalItem = { id: string; rentalId: string; passId: string; gearId: string; gearType?: string; size?: string; status: string; returnTime?: string };
+
+export type PendingRental = {
+  id: string;
+  guestName: string;
+  guestAge: number;
+  passId: string | null;
+  dueDate: string;
+  gear: string[];
+  revision: number;
+};

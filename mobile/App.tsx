@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import {
   Alert,
+  ActivityIndicator,
   Keyboard,
   Linking,
   Platform,
@@ -26,10 +27,11 @@ import {
   returnSelectedItems,
   setAuthToken,
   verifyPin, getLocations, setShopId, type Locations,
+  listPending, savePending, closePending, searchInventory,
 } from './src/lib/api';
-import type { GearItem, Mode, Rental, Stats, RentalItem } from './src/types';
+import type { GearItem, Mode, Rental, Stats, RentalItem, PendingRental } from './src/types';
 
-type Screen = 'resort' | 'shop' | 'login' | 'home' | 'scanPass' | 'confirmPass' | 'openingRental' | 'scanGear' | 'confirmGear' | 'gearAdded' | 'rentalReview' | 'inventoryResult' | 'returnPass' | 'returnResult';
+type Screen = 'resort' | 'shop' | 'login' | 'home' | 'scanPass' | 'confirmPass' | 'openingRental' | 'scanGear' | 'confirmGear' | 'gearAdded' | 'rentalReview' | 'inventoryResult' | 'returnPass' | 'returnResult' | 'newRental' | 'pendingRentals' | 'inventorySearch';
 
 function tomorrow() {
   const value = new Date();
@@ -278,6 +280,16 @@ export default function App() {
     } catch (error) {
       Alert.alert('Could not return items', error instanceof Error ? error.message : 'Unknown error');
     } finally { setBusy(false); }
+  }
+
+  if (screen === 'newRental' || screen === 'pendingRentals') {
+    return <PendingWorkflow initial={screen === 'newRental' ? 'new' : 'list'}
+      defaultDue={stats?.nextDueDate || formatDate(tomorrow())}
+      onChange={() => {void refreshStats();}} onBack={() => setScreen('home')} />;
+  }
+
+  if (screen === 'inventorySearch') {
+    return <InventorySearch onScan={() => start('inventory')} onBack={() => setScreen('home')} />;
   }
 
   if (screen === 'scanPass') {
@@ -574,24 +586,213 @@ export default function App() {
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.page}>
 
-        <Text style={styles.heading}>{shopName}</Text><Text style={styles.subtitle}>{locations?.resorts.find(r=>r.id===resortId)?.name}</Text><SecondaryButton label="Change shop" onPress={()=>{setShopId('');setAuthToken('');setPin('');setStats(null);setRental(null);setGear([]);setPassId('');setScreen('resort');}}/>
+        <Text style={styles.heading} accessibilityRole="header">Overview</Text>
+        <Text style={styles.subtitle}>{shopName}</Text><Text style={styles.subtitle}>{locations?.resorts.find(r=>r.id===resortId)?.name}</Text><SecondaryButton label="Change shop" onPress={()=>{setShopId('');setAuthToken('');setPin('');setStats(null);setRental(null);setGear([]);setPassId('');setScreen('resort');}}/>
         {stats && (
           <View style={styles.statsRow}>
             <MiniStat label="Items out" value={String(stats.totalOut)} />
-            <MiniStat label="Open rentals" value={String(stats.openRentals)} />
+            <MiniStat label="Due today" value={String(stats.dueToday ?? '—')} />
+            <MiniStat label="Due tomorrow" value={String(stats.dueTomorrow ?? '—')} />
           </View>
         )}
-        {stats?.lastAction ? <Text style={styles.note}>Last action: {stats.lastAction}</Text> : null}
-        <ActionCard title="Check out rental" detail="Scan a guest pass, then scan equipment. Each item saves immediately." onPress={() => start('checkout')} />
-        <ActionCard title="Return equipment" detail="Scan equipment or a guest pass, then select the items to return." onPress={() => start('return')} />
-        <ActionCard title="Inventory lookup" detail="Scan equipment to see whether it is available or checked out." onPress={() => start('inventory')} />
-        {gear.length > 0 && <Text style={styles.note}>Last session processed {gear.length} item{gear.length === 1 ? '' : 's'}.</Text>}
+        {stats?.pending != null && <PrimaryButton label="New rental" onPress={() => setScreen('newRental')} />}
+        <SecondaryButton label="Return equipment" onPress={() => start('return')} />
+        <Text style={styles.heading} accessibilityRole="header">Inventory utilization</Text>
+        <Text style={styles.subtitle}>Checked out {stats?.totalOut ?? '—'} · Available {stats?.available ?? '—'}</Text>
+        {stats?.available != null && <View accessibilityRole="progressbar"
+          accessibilityLabel="Share of in-service equipment checked out"
+          accessibilityValue={{min:0,max:100,now:Math.round(100*stats.totalOut/(stats.totalOut+stats.available)) || 0}}
+          style={styles.utilizationTrack}>
+          <View style={[styles.utilizationFill,{width:`${100*stats.totalOut/(stats.totalOut+stats.available) || 0}%`}]} />
+        </View>}
+        <Text style={styles.subtitle}>Past due rentals {stats?.pastDue ?? '—'}</Text>
+        {stats?.pending != null && <SecondaryButton label={`Pending rentals (${stats.pending})`} onPress={() => setScreen('pendingRentals')} />}
+        <SecondaryButton label="Inventory search" onPress={() => setScreen('inventorySearch')} />
+        <SecondaryButton label="Check out by guest pass" onPress={() => start('checkout')} />
         <SecondaryButton label="Refresh dashboard" onPress={refreshStats} />
-        <SecondaryButton label="Disconnect device" onPress={() => { setPin(''); setStats(null); setScreen('login'); }} />
+        <SecondaryButton label="Disconnect device" onPress={() => { setAuthToken(''); setPin(''); setStats(null); setRental(null); setGear([]); setPassId(''); setReturnPassItems([]); setSelectedReturnIds([]); setInventoryItem(null); setScreen('login'); }} />
         <AppLinks />
       </ScrollView>
     </SafeAreaView>
   );
+}
+
+function PendingWorkflow({initial, defaultDue, onChange, onBack}: {
+  initial: 'new' | 'list'; defaultDue: string; onChange: () => void; onBack: () => void;
+}) {
+  const [page, setPage] = useState<'new' | 'list' | 'equipment' | 'review'>(initial);
+  const [name, setName] = useState('');
+  const [age, setAge] = useState('');
+  const [pass, setPass] = useState('');
+  const [due, setDue] = useState(defaultDue);
+  const [code, setCode] = useState('');
+  const [draft, setDraft] = useState<PendingRental | null>(null);
+  const [records, setRecords] = useState<PendingRental[]>([]);
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [scanning, setScanning] = useState<'pass' | 'gear' | null>(null);
+
+  async function run(action: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setFeedback('');
+    try { await action(); }
+    catch (error) { setFeedback(error instanceof Error ? error.message : 'Try again.'); }
+    finally { setBusy(false); }
+  }
+
+  async function load(next = 0) {
+    const result = await listPending(next);
+    setRecords(result.rentals);
+    setHasMore(result.hasMore);
+    setOffset(next);
+    setPage('list');
+  }
+
+  useEffect(() => {
+    if (initial === 'list') void run(() => load());
+  }, [initial]);
+
+  function newRental() {
+    setName('');setAge('');setPass('');setDue(defaultDue);setFeedback('');setPage('new');
+  }
+
+  function updateGear(operation: 'add' | 'remove', gearId: string) {
+    if (!draft || !gearId.trim()) return;
+    void run(async () => {
+      setDraft(await savePending(operation, {id:draft.id,revision:draft.revision,gearId}));
+      setCode('');
+      setFeedback(operation === 'add' ? 'Equipment added.' : 'Equipment removed.');
+    });
+  }
+
+  async function complete(operation: 'finish' | 'discard') {
+    if (!draft) return;
+    await closePending(operation,draft,due);
+    setDraft(null);
+    setPage('list');
+    setFeedback(operation === 'finish' ? 'Rental activated.' : 'Pending rental discarded.');
+    onChange();
+    await load();
+  }
+
+  if (scanning) {
+    return <BarcodeScanner singleShot title={scanning === 'pass' ? 'Scan guest pass' : 'Scan equipment'}
+      onCancel={() => setScanning(null)} onScan={value => {
+        if (scanning === 'pass') setPass(value);
+        else setCode(value);
+        setScanning(null);
+      }} />;
+  }
+
+  return <SafeAreaView style={styles.safe}>
+    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <Text style={styles.heading} accessibilityRole="header">{{
+        new:'New rental',list:'Pending rentals',equipment:'Equipment assignment',review:'Review checkout',
+      }[page]}</Text>
+      {feedback ? <Text accessibilityLiveRegion="polite" style={styles.note}>{feedback}</Text> : null}
+      {busy && <ActivityIndicator accessibilityLabel="Working" />}
+      {page === 'new' && <>
+        <RentalField label="Guest pass (optional)" value={pass} onChangeText={setPass} maxLength={120} />
+        <SecondaryButton label="Scan guest pass" onPress={() => setScanning('pass')} />
+        <RentalField label="Guest name" value={name} onChangeText={setName} maxLength={120} />
+        <RentalField label="Age" value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={3} />
+        <RentalField label="Due back (YYYY-MM-DD)" value={due} onChangeText={setDue} maxLength={10} />
+        <Text style={styles.note}>Guest details become part of the rental record.</Text>
+        <AppLinks />
+        <PrimaryButton label="Save pending rental" disabled={busy || !name.trim() || !/^\d{1,3}$/.test(age) || !due}
+          onPress={() => void run(async () => {
+            await savePending('create',{guestName:name,guestAge:Number(age),passId:pass,dueDate:due});
+            setPage('list');
+            setFeedback('Pending rental saved.');
+            onChange();
+            await load();
+          })} />
+      </>}
+      {page === 'list' && <>
+        <PrimaryButton label="New rental" disabled={busy} onPress={newRental} />
+        {!busy && !records.length && <Text style={styles.subtitle}>No pending rentals</Text>}
+        {records.map(record => <View key={record.id}>
+          <Text style={styles.subtitle}>{record.guestName} · Age {record.guestAge} · {record.gear.length} {record.gear.length === 1 ? 'item' : 'items'}</Text>
+          <SecondaryButton label={`Open rental for ${record.guestName}`} onPress={() => void run(async () => {
+            const opened = await savePending('detail',{id:record.id});
+            setDraft(opened);setDue(opened.dueDate);setCode('');setPage('equipment');
+          })} />
+        </View>)}
+        {offset > 0 && <SecondaryButton label="Previous page" onPress={() => void run(() => load(offset - 50))} />}
+        {hasMore && <SecondaryButton label="Next page" onPress={() => void run(() => load(offset + 50))} />}
+        <SecondaryButton label="Refresh pending rentals" onPress={() => void run(() => load(offset))} />
+      </>}
+      {page === 'equipment' && draft && <>
+        <Text style={styles.subtitle}>{draft.guestName}</Text>
+        <RentalField label="Equipment barcode" value={code} onChangeText={setCode} maxLength={120} />
+        <PrimaryButton label="Add equipment" disabled={busy || !code.trim()} onPress={() => updateGear('add',code)} />
+        <SecondaryButton label="Scan equipment" onPress={() => setScanning('gear')} />
+        <Text accessibilityRole="header" style={styles.subtitle}>Assigned equipment ({draft.gear.length})</Text>
+        {draft.gear.map(item => <SecondaryButton key={item} label={`Remove ${item}`} onPress={() => updateGear('remove',item)} />)}
+        <SecondaryButton label="Review checkout" onPress={() => {
+          if (!busy && draft.gear.length) {setFeedback('');setPage('review');}
+          else if (!busy) setFeedback('Add equipment before checkout.');
+        }} />
+        <SecondaryButton label="Back to pending rentals" onPress={() => void run(() => load(offset))} />
+        <SecondaryButton label="Discard pending rental" onPress={() => Alert.alert('Discard this pending rental?',undefined,[
+          {text:'Cancel',style:'cancel'},
+          {text:'Discard',style:'destructive',onPress:() => void run(() => complete('discard'))},
+        ])} />
+      </>}
+      {page === 'review' && draft && <>
+        <Text style={styles.subtitle}>{draft.guestName} · {draft.gear.length} {draft.gear.length === 1 ? 'item' : 'items'}</Text>
+        {draft.gear.map(item => <Text key={item} style={styles.subtitle}>{item}</Text>)}
+        <RentalField label="Due back (YYYY-MM-DD)" value={due} onChangeText={setDue} maxLength={10} />
+        <PrimaryButton label="Finish rental" disabled={busy || !due} onPress={() => void run(() => complete('finish'))} />
+        <SecondaryButton label="Back to equipment" onPress={() => {if (!busy) setPage('equipment');}} />
+      </>}
+      <SecondaryButton label="Back to dashboard" onPress={() => {if (!busy) onBack();}} />
+    </ScrollView>
+  </SafeAreaView>;
+}
+
+function RentalField({label, ...input}: {label: string} & React.ComponentProps<typeof TextInput>) {
+  return <View>
+    <Text style={styles.subtitle}>{label}</Text>
+    <TextInput {...input} accessibilityLabel={label} style={styles.input} />
+  </View>;
+}
+
+function InventorySearch({onScan,onBack}: {onScan: () => void; onBack: () => void}) {
+  const [query,setQuery] = useState('');
+  const [activeQuery,setActiveQuery] = useState('');
+  const [offset,setOffset] = useState(0);
+  const [result,setResult] = useState<Awaited<ReturnType<typeof searchInventory>>>();
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState('');
+  async function search(q: string, next: number) {
+    if (busy) return;
+    setBusy(true);setError('');
+    try {setResult(await searchInventory(q,next));setOffset(next);setActiveQuery(q);}
+    catch (error) {setError(error instanceof Error ? error.message : 'Search failed.');}
+    finally {setBusy(false);}
+  }
+  useEffect(() => {void search('',0);}, []);
+  return <SafeAreaView style={styles.safe}>
+    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <Text style={styles.heading} accessibilityRole="header">Inventory</Text>
+      <RentalField label="Barcode, type or size" value={query} onChangeText={setQuery} maxLength={120} onSubmitEditing={() => void search(query,0)} />
+      <PrimaryButton label="Search equipment" disabled={busy} onPress={() => void search(query,0)} />
+      <SecondaryButton label="Scan equipment" onPress={onScan} />
+      {busy && <ActivityIndicator accessibilityLabel="Searching" />}
+      {error ? <Text accessibilityLiveRegion="polite" style={styles.note}>{error}</Text> : null}
+      {result?.items.map(item => <Text key={item.gearId} style={styles.subtitle}>
+        {item.gearId} · {item.gearType} {item.size} · {item.checkedOut ? 'Checked out' : item.status === 'ACTIVE' ? 'Available' : item.status}
+      </Text>)}
+      {result && !result.items.length && <Text style={styles.subtitle}>No matching equipment</Text>}
+      {offset > 0 && <SecondaryButton label="Previous page" onPress={() => void search(activeQuery,offset - 50)} />}
+      {result?.hasMore && <SecondaryButton label="Next page" onPress={() => void search(activeQuery,offset + 50)} />}
+      <SecondaryButton label="Back to dashboard" onPress={onBack} />
+    </ScrollView>
+  </SafeAreaView>;
 }
 
 function AppLinks() {
@@ -612,9 +813,7 @@ function PrimaryButton({ label, onPress, disabled = false }: { label: string; on
 function SecondaryButton({ label, onPress }: { label: string; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}><Text style={styles.secondaryText}>{label}</Text></Pressable>;
 }
-function ActionCard({ title, detail, onPress }: { title: string; detail: string; onPress: () => void }) {
-  return <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && styles.pressed]}><Text style={styles.actionTitle}>{title}</Text><Text style={styles.muted}>{detail}</Text></Pressable>;
-}
+
 function Card({ label, value }: { label: string; value: string }) {
   return <View style={styles.card}><Text style={styles.cardLabel}>{label}</Text><Text style={styles.cardValue}>{value}</Text></View>;
 }
@@ -624,6 +823,8 @@ function MiniStat({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.78 },
+  utilizationTrack: {height: 12, borderRadius: 4, backgroundColor: '#d6dde5', overflow: 'hidden'},
+  utilizationFill: {height: 12, backgroundColor: '#2459bd'},
   safe: { flex: 1, backgroundColor: '#f4f6f8' },
   flex: { flex: 1 },
   appLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 20 },

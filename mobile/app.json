@@ -18,6 +18,12 @@
       "package": "work.jd2012.rentals",
       "permissions": [
         "CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "plugins": [
@@ -34,6 +40,7 @@
         {
           "cameraPermission": "Allow Rental Inventory to scan guest passes and rental equipment barcodes.",
           "barcodeScannerEnabled": true,
+          "microphonePermission": false,
           "recordAudioAndroid": false
         }
       ]

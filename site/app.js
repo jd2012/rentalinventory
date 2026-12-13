@@ -157,12 +157,19 @@ function api(path, body){
     var btns = document.querySelectorAll(".tab");
     for(var i=0;i<btns.length;i++){
       btns[i].classList.remove("active");
-      if(btns[i].getAttribute("data-tab") === name) btns[i].classList.add("active");
+      btns[i].removeAttribute("aria-current");
+      if(btns[i].getAttribute("data-tab") === (name.startsWith("pending-") ? "pending" : name)){
+        btns[i].classList.add("active");
+        btns[i].setAttribute("aria-current","page");
+      }
     }
     var panels = document.querySelectorAll(".panel");
     for(var j=0;j<panels.length;j++) panels[j].classList.remove("active");
     $("tab-" + name).classList.add("active");
 
+    if(name === "dashboard") refreshStats();
+    if(name === "new") $('pendingCreate').elements.passId.focus();
+    if(name === "pending") loadPending().catch(showError);
     if(name === "checkout") $("coPass").focus();
     if(name === "return") $("reScan").focus();
     if(name === "lookup") $("luGear").focus();
@@ -172,6 +179,15 @@ function api(path, body){
   function refreshStats(){
     return api("/api/stats")
       .then(function(s){
+        for (const [id,value] of Object.entries({
+          overviewOut:s.totalOut,overviewChecked:s.totalOut,overviewToday:s.dueToday,
+          overviewTomorrow:s.dueTomorrow,overviewAvailable:s.available,overviewPast:s.pastDue
+        })) $(id).textContent = value ?? '—';
+        document.querySelectorAll('[data-tab="new"],[data-tab="pending"],#overviewNew,#overviewPending').forEach(el=>{el.hidden=s.pending==null;});
+        $("overviewPending").textContent = s.pending == null ? 'Pending rentals' : 'Pending rentals ('+s.pending+')';
+        $("overviewUtilization").value = s.totalOut / (s.totalOut + s.available) || 0;
+        const due = $("pendingCreate").elements.dueDate;
+        if (!due.value && s.nextDueDate) due.value = s.nextDueDate;
         $("stTotalOut").textContent = String(s.totalOut || 0);
         $("stOpenRentals").textContent = String(s.openRentals || 0);
         $("stLastAction").textContent = String(s.lastAction || "—");
@@ -549,7 +565,7 @@ function init(){
         return refreshStats();
       })
       .then(function(){
-        try { $("coPass").focus(); } catch(e) {}
+        document.querySelector('.tab[aria-current="page"]')?.focus();
       })
       .catch(function(e){
         setStatus("API Error");
@@ -607,6 +623,7 @@ function init(){
     };
 
     initManagement();
+    initPending();
   }
 
 
@@ -646,7 +663,7 @@ function init(){
     $('inventoryFeedback').textContent=r.items.length?'Showing '+r.items.length+' items in '+location+(query?' matching “'+query+'”':'')+'.':query?'No matches in '+location+'. Try another barcode, type, or size, or clear the search.':'No equipment is assigned to '+location+'. Add inventory here or change shops.';
     $('inventoryRows').replaceChildren();
     r.items.forEach(function(i){
-      var row=renderItemRow(i.gearId,[i.gearType,i.size].filter(Boolean).join(' • '),i.status,i.status==='ACTIVE'?'good':'warn');
+      var row=renderItemRow(i.gearId,[i.gearType,i.size].filter(Boolean).join(' • '),i.checkedOut?'Checked out':i.status==='ACTIVE'?'Available':i.status,i.status==='ACTIVE'&&!i.checkedOut?'good':'warn');
       var check=document.createElement('input'); check.type='checkbox';check.checked=selected.has(i.gearId);check.setAttribute('aria-label','Select '+i.gearId);
       check.onchange=()=>{if(check.checked) selected.set(i.gearId,i); else selected.delete(i.gearId); selectionCount();}; row.prepend(check);
       row.appendChild(button('Print label',()=>printLabels([i],$('labelMode').value)));
@@ -700,6 +717,130 @@ function init(){
   }
   async function download(path,filename){
     var res=await adminApi(path);var blob=await res.blob(),url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  let draft, pendingOffset = 0, pendingRequest = 0, pendingBusy = false;
+  const drafts = (operation, body = {}) => api('/api/pending/'+operation,body);
+
+  async function loadPending(){
+    const request = ++pendingRequest;
+    const result = await drafts('list',{offset:pendingOffset});
+    if (request !== pendingRequest) return;
+    if (!result.rentals.length && pendingOffset > 0){
+      pendingOffset -= 50;
+      return loadPending();
+    }
+    $('pendingPrev').disabled = pendingOffset === 0;
+    $('pendingNext').disabled = !result.hasMore;
+    $('pendingList').replaceChildren();
+    if (!result.rentals.length) $('pendingList').textContent = 'No pending rentals';
+    for (const rental of result.rentals){
+      const row = document.createElement('div');
+      row.className = 'pending-row';
+      const label = document.createElement('span');
+      label.textContent = rental.guestName+' · Age '+rental.guestAge+' · '+rental.gear.length+(rental.gear.length===1?' item':' items');
+      const open = document.createElement('button');
+      open.textContent = 'Open';
+      open.setAttribute('aria-label','Open rental for '+rental.guestName);
+      open.onclick = () => runPending(open,async()=>{
+        draft = (await drafts('detail',{id:rental.id})).rental;
+        showDraft();
+      });
+      row.append(label,open);
+      $('pendingList').append(row);
+    }
+  }
+
+  async function runPending(button, action){
+    if (pendingBusy) return;
+    pendingBusy = button.disabled = true;
+    try { await action(); }
+    catch (error) { showError(error); }
+    finally { pendingBusy = button.disabled = false; }
+  }
+
+  function showDraft(focus = true){
+    $('pendingGuest').textContent = draft.guestName+' · Equipment assignment';
+    $('pendingGear').replaceChildren();
+    if (!draft.gear.length) $('pendingGear').textContent = 'No equipment assigned';
+    for (const code of draft.gear){
+      const row = document.createElement('div'), remove = document.createElement('button');
+      row.className = 'pending-row';
+      remove.textContent = 'Remove';
+      remove.setAttribute('aria-label','Remove '+code);
+      remove.onclick = () => runPending(remove,async()=>{
+        draft = (await drafts('remove',{id:draft.id,revision:draft.revision,gearId:code})).rental;
+        showDraft();
+        setStatus('Equipment removed');
+      });
+      const label = document.createElement('span');
+      label.textContent = code;
+      row.append(label,remove);
+      $('pendingGear').append(row);
+    }
+    $('pendingReview').disabled = !draft.gear.length;
+    setTab('pending-equipment');
+    if (focus) $('pendingAdd').elements.gearId.focus();
+  }
+
+  function initPending(){
+    for (const [id,tab] of Object.entries({overviewNew:'new',overviewReturn:'return',overviewPending:'pending',pendingNew:'new',pendingBack:'pending'})){
+      $(id).onclick = () => setTab(tab);
+    }
+    $('pendingPrev').onclick = () => {pendingOffset -= 50;loadPending().catch(showError);};
+    $('pendingNext').onclick = () => {pendingOffset += 50;loadPending().catch(showError);};
+    $('pendingCreate').onsubmit = event => {
+      event.preventDefault();
+      const form = event.currentTarget, values = Object.fromEntries(new FormData(form));
+      runPending(form.querySelector('button'),async()=>{
+        await drafts('create',{...values,guestAge:Number(values.guestAge)});
+        form.reset();
+        pendingOffset = 0;
+        setTab('pending');
+        $('pendingNew').focus();
+        setStatus('Pending rental saved');
+        void refreshStats();
+      });
+    };
+    $('pendingAdd').onsubmit = event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      runPending(form.querySelector('button'),async()=>{
+        draft = (await drafts('add',{id:draft.id,revision:draft.revision,gearId:form.elements.gearId.value})).rental;
+        form.reset();
+        showDraft();
+        setStatus('Equipment added');
+      });
+    };
+    $('pendingReview').onclick = () => {
+      $('pendingSummary').textContent = draft.guestName+' · '+draft.gear.length+(draft.gear.length===1?' item':' items');
+      $('pendingReviewGear').replaceChildren(...draft.gear.map(code=>{
+        const item = document.createElement('li');item.textContent = code;return item;
+      }));
+      $('pendingFinish').elements.dueDate.value = draft.dueDate;
+      setTab('pending-review');
+      $('pendingReviewTitle').focus();
+    };
+    $('pendingEdit').onclick = () => showDraft();
+    $('pendingDiscard').onclick = () => runPending($('pendingDiscard'),async()=>{
+      if (!window.confirm('Discard this pending rental?')) return;
+      await drafts('discard',{id:draft.id,revision:draft.revision});
+      draft = null;
+      setTab('pending');
+      setStatus('Pending rental discarded');
+      void refreshStats();
+    });
+    $('pendingFinish').onsubmit = event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      runPending(form.querySelector('button'),async()=>{
+        await drafts('finish',{id:draft.id,revision:draft.revision,dueDate:form.elements.dueDate.value});
+        draft = null;
+        setTab('pending');
+        $('pendingNew').focus();
+        setStatus('Rental activated');
+        void refreshStats();
+      });
+    };
   }
   function initManagement(){
     $("returnAgain").onclick=()=>setTab("return"); $("returnDone").onclick=()=>setTab("checkout");

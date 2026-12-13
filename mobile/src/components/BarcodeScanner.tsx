@@ -34,7 +34,7 @@ export function BarcodeScanner({
 
     setLocked(true);
     setLastScan(barcode);
-    setLocalStatus(singleShot ? `Pass read: ${barcode}. Contacting rental system…` : null);
+    setLocalStatus(singleShot ? `Barcode read: ${barcode}.` : null);
 
     try {
       await Promise.race([
