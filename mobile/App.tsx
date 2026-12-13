@@ -295,7 +295,7 @@ export default function App() {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={[styles.page, styles.centerPage]}>
-          <Text style={styles.eyebrow}>CONFIRM GUEST PASS</Text>
+
           <Text style={styles.heading}>{pendingPass}</Text>
           <Text style={styles.subtitle}>Use this guest pass for the rental?</Text>
 
@@ -311,7 +311,7 @@ export default function App() {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={[styles.page, styles.centerPage]}>
-          <Text style={styles.eyebrow}>GUEST PASS</Text>
+
           <Text style={styles.heading}>{passId}</Text>
           <Text style={styles.subtitle}>Opening rental…</Text>
           <Text style={styles.note}>Connecting to the rental system. If this fails, you’ll get an error instead of being left on the camera screen.</Text>
@@ -335,7 +335,7 @@ export default function App() {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={[styles.page, styles.centerPage]}>
-          <Text style={styles.eyebrow}>CONFIRM EQUIPMENT</Text>
+
           <Text style={styles.heading}>{pendingGear}</Text>
           <Text style={styles.subtitle}>Add this piece of equipment to pass {passId}?</Text>
           <PrimaryButton label={busy ? "Adding…" : "Add equipment"} disabled={busy} onPress={confirmGear} />
@@ -351,7 +351,7 @@ export default function App() {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={[styles.page, styles.centerPage]}>
-          <Text style={styles.eyebrow}>EQUIPMENT ADDED</Text>
+
           <Text style={styles.heading}>Item confirmed</Text>
 
           {lastItem ? (
@@ -375,7 +375,7 @@ export default function App() {
     return (
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.page}>
-          <Text style={styles.eyebrow}>RENTAL REVIEW</Text>
+
           <Text style={styles.heading}>Review order</Text>
 
           <Card label="Guest pass" value={passId || '—'} />
@@ -438,7 +438,7 @@ export default function App() {
         <ScrollView contentContainerStyle={styles.page}>
           {returnError ? (
             <>
-              <Text style={styles.eyebrow}>RETURN EQUIPMENT</Text>
+
               <Text style={styles.heading}>Could not find rental</Text>
               <View style={styles.errorCard}>
                 <Text style={styles.errorText}>{returnError}</Text>
@@ -455,7 +455,7 @@ export default function App() {
             </>
           ) : (
             <>
-              <Text style={styles.eyebrow}>RETURN COMPLETE</Text>
+
               <Text style={styles.heading}>Equipment returned</Text>
 
               {returnItem ? (
@@ -573,7 +573,7 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.page}>
-        <Text style={styles.eyebrow}>RENTAL INVENTORY</Text>
+
         <Text style={styles.heading}>{shopName}</Text><Text style={styles.subtitle}>{locations?.resorts.find(r=>r.id===resortId)?.name}</Text><SecondaryButton label="Change shop" onPress={()=>{setShopId('');setAuthToken('');setPin('');setStats(null);setRental(null);setGear([]);setPassId('');setScreen('resort');}}/>
         {stats && (
           <View style={styles.statsRow}>
@@ -607,13 +607,13 @@ function AppLinks() {
 }
 
 function PrimaryButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return <Pressable disabled={disabled} onPress={onPress} style={[styles.primary, disabled && { opacity: 0.5 }]}><Text style={styles.primaryText}>{label}</Text></Pressable>;
+  return <Pressable disabled={disabled} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled }} style={({ pressed }) => [styles.primary, disabled && { opacity: 0.5 }, pressed && !disabled && styles.pressed]}><Text style={styles.primaryText}>{label}</Text></Pressable>;
 }
 function SecondaryButton({ label, onPress }: { label: string; onPress: () => void }) {
-  return <Pressable onPress={onPress} style={styles.secondary}><Text style={styles.secondaryText}>{label}</Text></Pressable>;
+  return <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}><Text style={styles.secondaryText}>{label}</Text></Pressable>;
 }
 function ActionCard({ title, detail, onPress }: { title: string; detail: string; onPress: () => void }) {
-  return <Pressable onPress={onPress} style={styles.action}><Text style={styles.actionTitle}>{title}</Text><Text style={styles.muted}>{detail}</Text></Pressable>;
+  return <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && styles.pressed]}><Text style={styles.actionTitle}>{title}</Text><Text style={styles.muted}>{detail}</Text></Pressable>;
 }
 function Card({ label, value }: { label: string; value: string }) {
   return <View style={styles.card}><Text style={styles.cardLabel}>{label}</Text><Text style={styles.cardValue}>{value}</Text></View>;
@@ -623,7 +623,8 @@ function MiniStat({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f6f7f9' },
+  pressed: { opacity: 0.78 },
+  safe: { flex: 1, backgroundColor: '#f4f6f8' },
   flex: { flex: 1 },
   appLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 20 },
   appLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
@@ -633,31 +634,31 @@ const styles = StyleSheet.create({
   logo: { fontSize: 34, fontWeight: '800', marginTop: 48 },
   heading: { fontSize: 30, fontWeight: '800', marginBottom: 8 },
   subtitle: { fontSize: 17, lineHeight: 24, color: '#4b5563' },
-  eyebrow: { marginTop: 28, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, color: '#6b7280' },
-  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#d1d5db', borderRadius: 14, padding: 16, fontSize: 22, marginTop: 14 },
-  note: { color: '#6b7280', fontSize: 13, lineHeight: 18 },
-  primary: { backgroundColor: '#111827', borderRadius: 14, padding: 16, alignItems: 'center', marginTop: 4 },
+  eyebrow: { marginTop: 28, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, color: '#526174' },
+  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#d1d5db', borderRadius: 8, padding: 16, fontSize: 22, marginTop: 14 },
+  note: { color: '#526174', fontSize: 13, lineHeight: 18 },
+  primary: { backgroundColor: '#2459bd', minHeight: 48, justifyContent: 'center', borderRadius: 8, padding: 16, alignItems: 'center', marginTop: 4 },
   primaryText: { color: '#fff', fontWeight: '800', fontSize: 17 },
-  secondary: { borderWidth: 1, borderColor: '#d1d5db', borderRadius: 14, padding: 15, alignItems: 'center' },
+  secondary: { minHeight: 48, justifyContent: 'center', borderWidth: 1, borderColor: '#d1d5db', borderRadius: 8, padding: 15, alignItems: 'center' },
   secondaryText: { color: '#111827', fontWeight: '700', fontSize: 16 },
-  action: { backgroundColor: '#fff', borderRadius: 18, padding: 20, gap: 7, borderWidth: 1, borderColor: '#e5e7eb' },
+  action: { minHeight: 48, backgroundColor: '#fff', borderRadius: 8, padding: 20, gap: 7, borderWidth: 1, borderColor: '#e5e7eb' },
   actionTitle: { fontSize: 20, fontWeight: '800' },
-  muted: { color: '#6b7280', fontSize: 15, lineHeight: 21 },
+  muted: { color: '#526174', fontSize: 15, lineHeight: 21 },
   section: { marginTop: 8, fontSize: 16, fontWeight: '800' },
-  itemRow: { backgroundColor: '#fff', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#e5e7eb' },
+  itemRow: { backgroundColor: '#fff', borderRadius: 8, padding: 16, borderWidth: 1, borderColor: '#e5e7eb' },
   itemBarcode: { fontSize: 18, fontWeight: '800' },
-  card: { backgroundColor: '#fff', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#e5e7eb' },
-  cardLabel: { color: '#6b7280', fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
+  card: { paddingVertical: 10, borderBottomWidth: 1, borderColor: '#d6dde5' },
+  cardLabel: { color: '#526174', fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'none' },
   cardValue: { color: '#111827', fontSize: 20, fontWeight: '700', marginTop: 5 },
-  dueDateSection: { backgroundColor: '#fff', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#e5e7eb', gap: 10 },
+  dueDateSection: { backgroundColor: '#fff', borderRadius: 8, padding: 16, borderWidth: 1, borderColor: '#e5e7eb', gap: 10 },
   dateButton: { borderWidth: 1, borderColor: '#d1d5db', borderRadius: 12, padding: 14, backgroundColor: '#f9fafb' },
   dateButtonText: { fontSize: 22, fontWeight: '800', color: '#111827' },
-  dateButtonHint: { marginTop: 3, color: '#6b7280', fontSize: 12 },
-  pickerCard: { backgroundColor: '#fff', borderRadius: 16, padding: 12, borderWidth: 1, borderColor: '#e5e7eb' },
-  errorCard: { backgroundColor: '#fff', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#fecaca' },
+  dateButtonHint: { marginTop: 3, color: '#526174', fontSize: 12 },
+  pickerCard: { backgroundColor: '#fff', borderRadius: 8, padding: 12, borderWidth: 1, borderColor: '#e5e7eb' },
+  errorCard: { backgroundColor: '#fff', borderRadius: 8, padding: 16, borderWidth: 1, borderColor: '#fecaca' },
   errorText: { color: '#991b1b', fontSize: 16, lineHeight: 22, fontWeight: '600' },
   statsRow: { flexDirection: 'row', gap: 12 },
-  miniStat: { flex: 1, backgroundColor: '#fff', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#e5e7eb' },
+  miniStat: { flex: 1, backgroundColor: '#fff', borderRadius: 8, padding: 16, borderWidth: 1, borderColor: '#e5e7eb' },
   miniValue: { fontSize: 28, fontWeight: '800' },
-  miniLabel: { color: '#6b7280', marginTop: 4, fontWeight: '600' },
+  miniLabel: { color: '#526174', marginTop: 4, fontWeight: '600' },
 });
