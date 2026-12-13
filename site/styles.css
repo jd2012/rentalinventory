@@ -178,3 +178,18 @@ button{cursor:pointer}button:disabled{cursor:default;opacity:.5}
 
 #locationChoices { display:grid; gap:16px; margin-top:24px; }
 #locationModal { z-index:10000; }
+
+/* Operational UI: restrained surfaces, accessible targets and immediate feedback. */
+:root{--bg:#f4f6f8;--card:#fff;--text:#172033;--muted:#526174;--line:#d6dde5;--good:#08754e;--warn:#945b00;--bad:#b42336;--radius:8px;--shadow:none}
+body{background:var(--bg)}
+.topbar,.tabs{background:var(--card);backdrop-filter:none;position:static}
+.tabs{flex-wrap:wrap;gap:4px}.tab{border-radius:6px;opacity:1;min-height:44px}.tab.active{background:#e5edff;border-color:#2459bd;color:#17499e}
+.card,.modal-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:none}
+.item,.kpi{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0}.list{gap:0}.item .title,.kpi-value{word-break:normal;overflow-wrap:anywhere;font-weight:700}
+button{min-height:44px;border-radius:8px;background:#fff;border:1px solid var(--line);font:inherit;font-weight:600;transition:background-color 120ms ease-out,transform 100ms ease-out}
+button:not(:disabled):active{transform:scale(.98)}.primary{background:#2459bd;color:#fff;border-color:#2459bd}.secondary{background:#fff}.danger{background:#fff0f1;color:var(--bad);border-color:#e5a8af}
+.scan,.scanrow>input,label input,label select,label textarea{background:#fff;border:1px solid #8795a7;min-height:44px;color:var(--text);font-size:16px}.scan{font-size:18px}input[type=date]{color-scheme:light}input[type=checkbox]{min-height:0}
+:where(button,input,select,textarea,a):focus-visible{outline:3px solid #2459bd;outline-offset:3px}.status,.badge{border-radius:6px}.badge.good{color:var(--good)}.badge.warn{color:var(--warn)}.badge.bad{color:var(--bad)}
+h3,.kpi-label{text-transform:none;letter-spacing:0}.modal-card{max-height:90vh;overflow:auto}.modal-actions{flex-wrap:wrap}.rentalBox{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+@media(max-width:650px){.main{padding:12px}.topbar{padding:12px;gap:8px;flex-wrap:wrap}.tabs{padding:8px}.tab{flex:1 1 auto}.scanrow>input{flex-basis:100%}.footer{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){button{transition:none}button:not(:disabled):active{transform:none}}
