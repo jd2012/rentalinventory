@@ -1,0 +1,111 @@
+<div id="rental-home-grid">
+  <section class="phone" aria-label="Rental Inventory home screen preview">
+    <header class="app-header">
+      <div>
+        <h1>Rental Inventory</h1>
+        <p>Mountain Village</p>
+      </div>
+      <span class="shop-control">Change shop</span>
+    </header>
+    <ul class="action-grid" aria-label="Main actions">
+      <li class="tile primary"><span class="symbol" aria-hidden="true">+</span><strong>New Rental</strong></li>
+      <li class="tile"><span class="symbol" aria-hidden="true"><span class="lines"></span></span><strong>Open Rentals</strong></li>
+      <li class="tile"><span class="symbol" aria-hidden="true">↩</span><strong>Return Rental</strong></li>
+      <li class="tile"><span class="symbol" aria-hidden="true"><span class="barcode"></span></span><strong>Scan Gear</strong></li>
+    </ul>
+  </section>
+</div>
+<style>
+  #rental-home-grid {
+    --canvas: #f6f7f9;
+    --paper: #fff;
+    --ink: #111827;
+    --muted-ink: #6b7280;
+    --edge: #d1d5db;
+    display: grid;
+    justify-items: center;
+    font: 16px/1.4 system-ui, sans-serif;
+    color: var(--ink);
+  }
+  #rental-home-grid * { box-sizing: border-box; }
+  #rental-home-grid .phone {
+    width: min(100%, 390px);
+    container-type: inline-size;
+    background: var(--canvas);
+    border: 1px solid var(--edge);
+    border-radius: 16px;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    overflow: hidden;
+  }
+  #rental-home-grid .app-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 20px 16px 14px;
+  }
+  #rental-home-grid h1 {
+    margin: 0;
+    font-size: clamp(18px, 6cqw, 24px);
+    line-height: 1.14;
+    font-weight: 750;
+    letter-spacing: -.025em;
+  }
+  #rental-home-grid p { margin: 4px 0 0; color: var(--muted-ink); font-size: 14px; }
+  #rental-home-grid .shop-control {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    padding-inline: 9px;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 650;
+    border: 1px solid var(--edge);
+    border-radius: 8px;
+    background: var(--paper);
+  }
+  #rental-home-grid .action-grid {
+    list-style: none;
+    display: grid;
+    grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    min-height: clamp(390px, 120cqw, 475px);
+    padding: 0 16px 16px;
+    margin: 0;
+  }
+  #rental-home-grid .tile {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 14px;
+    padding: clamp(12px, 4cqw, 16px);
+    background: var(--paper);
+    border: 1px solid var(--edge);
+    border-radius: 8px;
+  }
+  #rental-home-grid .tile.primary { color: var(--paper); background: var(--ink); border-color: var(--ink); }
+  #rental-home-grid strong { font-size: clamp(16px, 5cqw, 20px); line-height: 1.2; font-weight: 700; }
+  #rental-home-grid .symbol {
+    display: grid;
+    place-items: center;
+    width: 70px;
+    height: 70px;
+    font-size: 68px;
+    line-height: 1;
+  }
+  #rental-home-grid .lines {
+    width: 48px;
+    height: 38px;
+    border-block: 4px solid currentColor;
+    background: linear-gradient(currentColor,currentColor) center / 100% 4px no-repeat;
+  }
+  #rental-home-grid .barcode {
+    width: 52px;
+    height: 42px;
+    background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 8px, currentColor 8px 10px, transparent 10px 16px);
+  }
+</style>

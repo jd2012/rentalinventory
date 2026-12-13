@@ -11,10 +11,12 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import DateTimePicker from '@expo/ui/community/datetime-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { initialWindowMetrics, SafeAreaProvider, SafeAreaView as InsetView } from 'react-native-safe-area-context';
 import { BarcodeScanner } from './src/components/BarcodeScanner';
 import {
   addGear,
@@ -285,7 +287,8 @@ export default function App() {
   if (screen === 'newRental' || screen === 'pendingRentals') {
     return <PendingWorkflow initial={screen === 'newRental' ? 'new' : 'list'}
       defaultDue={stats?.nextDueDate || formatDate(tomorrow())}
-      onChange={() => {void refreshStats();}} onBack={() => setScreen('home')} />;
+      onChange={() => {void refreshStats();}} onBack={() => setScreen('home')}
+      onPassCheckout={() => start('checkout')} />;
   }
 
   if (screen === 'inventorySearch') {
@@ -339,6 +342,7 @@ export default function App() {
         title={mode === 'checkout' ? 'Scan rental equipment' : mode === 'return' ? 'Scan equipment or guest pass' : 'Scan equipment'}
         onCancel={() => setScreen('home')}
         onScan={onGearScanned}
+        onSearch={mode === 'inventory' ? () => setScreen('inventorySearch') : undefined}
       />
     );
   }
@@ -582,43 +586,109 @@ export default function App() {
     );
   }
 
-  return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.page}>
+  async function changeShop() {
+    setShopId('');
+    setAuthToken('');
+    setResortId('');
+    setShopName('');
+    setPin('');
+    setStats(null);
+    setRental(null);
+    setGear([]);
+    setPassId('');
+    setReturnPassItems([]);
+    setSelectedReturnIds([]);
+    setInventoryItem(null);
+    setScreen('resort');
+    try {
+      await AsyncStorage.removeItem('selectedShopId');
+    } catch {
+      // Staff can select another shop even if device storage is unavailable.
+    }
+  }
 
-        <Text style={styles.heading} accessibilityRole="header">Overview</Text>
-        <Text style={styles.subtitle}>{shopName}</Text><Text style={styles.subtitle}>{locations?.resorts.find(r=>r.id===resortId)?.name}</Text><SecondaryButton label="Change shop" onPress={()=>{setShopId('');setAuthToken('');setPin('');setStats(null);setRental(null);setGear([]);setPassId('');setScreen('resort');}}/>
-        {stats && (
-          <View style={styles.statsRow}>
-            <MiniStat label="Items out" value={String(stats.totalOut)} />
-            <MiniStat label="Due today" value={String(stats.dueToday ?? '—')} />
-            <MiniStat label="Due tomorrow" value={String(stats.dueTomorrow ?? '—')} />
-          </View>
-        )}
-        {stats?.pending != null && <PrimaryButton label="New rental" onPress={() => setScreen('newRental')} />}
-        <SecondaryButton label="Return equipment" onPress={() => start('return')} />
-        <Text style={styles.heading} accessibilityRole="header">Inventory utilization</Text>
-        <Text style={styles.subtitle}>Checked out {stats?.totalOut ?? '—'} · Available {stats?.available ?? '—'}</Text>
-        {stats?.available != null && <View accessibilityRole="progressbar"
-          accessibilityLabel="Share of in-service equipment checked out"
-          accessibilityValue={{min:0,max:100,now:Math.round(100*stats.totalOut/(stats.totalOut+stats.available)) || 0}}
-          style={styles.utilizationTrack}>
-          <View style={[styles.utilizationFill,{width:`${100*stats.totalOut/(stats.totalOut+stats.available) || 0}%`}]} />
-        </View>}
-        <Text style={styles.subtitle}>Past due rentals {stats?.pastDue ?? '—'}</Text>
-        {stats?.pending != null && <SecondaryButton label={`Pending rentals (${stats.pending})`} onPress={() => setScreen('pendingRentals')} />}
-        <SecondaryButton label="Inventory search" onPress={() => setScreen('inventorySearch')} />
-        <SecondaryButton label="Check out by guest pass" onPress={() => start('checkout')} />
-        <SecondaryButton label="Refresh dashboard" onPress={refreshStats} />
-        <SecondaryButton label="Disconnect device" onPress={() => { setAuthToken(''); setPin(''); setStats(null); setRental(null); setGear([]); setPassId(''); setReturnPassItems([]); setSelectedReturnIds([]); setInventoryItem(null); setScreen('login'); }} />
-        <AppLinks />
-      </ScrollView>
-    </SafeAreaView>
+  return (
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <RentalHome
+        shopName={shopName}
+        onChangeShop={changeShop}
+        onNew={() => setScreen('newRental')}
+        onOpen={() => setScreen('pendingRentals')}
+        onReturn={() => start('return')}
+        onScan={() => start('inventory')}
+      />
+    </SafeAreaProvider>
   );
 }
 
-function PendingWorkflow({initial, defaultDue, onChange, onBack}: {
+type HomeIcon = 'new' | 'open' | 'return' | 'scan';
+
+function RentalHome({shopName, onChangeShop, onNew, onOpen, onReturn, onScan}: {
+  shopName: string;
+  onChangeShop: () => void;
+  onNew: () => void;
+  onOpen: () => void;
+  onReturn: () => void;
+  onScan: () => void;
+}) {
+  const {width, height} = useWindowDimensions();
+  const iconSize = Math.max(42, Math.min(68, Math.min(width,height) * 0.19));
+
+  return <InsetView style={styles.safe}>
+    <ScrollView style={styles.flex} contentContainerStyle={styles.homePage}>
+      <View style={styles.homeHeader}>
+        <View style={styles.homeIdentity}>
+          <Text accessibilityRole="header" style={styles.homeTitle}>Rental Inventory</Text>
+          <Text style={styles.homeShop}>{shopName}</Text>
+        </View>
+        <Pressable accessibilityRole="button" onPress={onChangeShop}
+          style={({pressed}) => [styles.shopAction, pressed && styles.pressed]}>
+          <Text style={styles.shopActionText}>Change shop</Text>
+        </Pressable>
+      </View>
+      <View style={styles.homeGrid}>
+        <View style={styles.homeRow}>
+          <HomeTile label="New Rental" icon="new" size={iconSize} onPress={onNew} />
+          <HomeTile label="Open Rentals" icon="open" size={iconSize} onPress={onOpen} />
+        </View>
+        <View style={styles.homeRow}>
+          <HomeTile label="Return Rental" icon="return" size={iconSize} onPress={onReturn} />
+          <HomeTile label="Scan Gear" icon="scan" size={iconSize} onPress={onScan} />
+        </View>
+      </View>
+    </ScrollView>
+  </InsetView>;
+}
+
+function HomeTile({label, icon, size, onPress}: {
+  label: string; icon: HomeIcon; size: number; onPress: () => void;
+}) {
+  const primary = icon === 'new';
+  const color = primary ? palette.surface : palette.text;
+
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+    style={({pressed}) => [styles.homeTile, primary && styles.homeTilePrimary, pressed && styles.pressed]}>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={[styles.homeIcon, {width:size, height:size}]}>
+      {icon === 'new' && <>
+        <View style={{width:size * 0.55,height:5,backgroundColor:color,borderRadius:2}} />
+        <View style={{position:'absolute',width:5,height:size * 0.55,backgroundColor:color,borderRadius:2}} />
+      </>}
+      {icon === 'open' && <View style={[styles.listIcon,{width:size * 0.7,height:size * 0.55}]}>
+        {[0,1,2].map(line => <View key={line} style={{height:4,backgroundColor:color,borderRadius:1}} />)}
+      </View>}
+      {icon === 'return' && <Text allowFontScaling={false} style={[styles.returnIcon,{color,fontSize:size,lineHeight:size}]}>↩</Text>}
+      {icon === 'scan' && <View style={[styles.scanIcon,{width:size * 0.76,height:size * 0.6}]}>
+        {[4,2,5,3,2,4,5].map((width,index) => <View key={index} style={{width,height:'100%',backgroundColor:color}} />)}
+      </View>}
+    </View>
+    <Text style={[styles.homeTileLabel,{color}]}>{label}</Text>
+  </Pressable>;
+}
+
+function PendingWorkflow({initial, defaultDue, onChange, onBack, onPassCheckout}: {
   initial: 'new' | 'list'; defaultDue: string; onChange: () => void; onBack: () => void;
+  onPassCheckout: () => void;
 }) {
   const [page, setPage] = useState<'new' | 'list' | 'equipment' | 'review'>(initial);
   const [name, setName] = useState('');
@@ -722,6 +792,7 @@ function PendingWorkflow({initial, defaultDue, onChange, onBack}: {
         {offset > 0 && <SecondaryButton label="Previous page" onPress={() => void run(() => load(offset - 50))} />}
         {hasMore && <SecondaryButton label="Next page" onPress={() => void run(() => load(offset + 50))} />}
         <SecondaryButton label="Refresh pending rentals" onPress={() => void run(() => load(offset))} />
+        <SecondaryButton label="Check out by guest pass" onPress={onPassCheckout} />
       </>}
       {page === 'equipment' && draft && <>
         <Text style={styles.subtitle}>{draft.guestName}</Text>
@@ -815,9 +886,6 @@ function SecondaryButton({ label, onPress }: { label: string; onPress: () => voi
 function Card({ label, value }: { label: string; value: string }) {
   return <View style={styles.card}><Text style={styles.cardLabel}>{label}</Text><Text style={styles.cardValue}>{value}</Text></View>;
 }
-function MiniStat({ label, value }: { label: string; value: string }) {
-  return <View style={styles.miniStat}><Text style={styles.miniValue}>{value}</Text><Text style={styles.miniLabel}>{label}</Text></View>;
-}
 
 const palette = {
   canvas: '#f6f7f9',
@@ -830,14 +898,28 @@ const palette = {
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.78 },
-  utilizationTrack: {height: 12, borderRadius: 4, backgroundColor: palette.divider, overflow: 'hidden'},
-  utilizationFill: {height: 12, backgroundColor: palette.text},
   safe: { flex: 1, backgroundColor: palette.canvas },
   flex: { flex: 1 },
   appLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 20 },
   appLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
   appLinkText: { color: '#2563eb', fontSize: 15, textDecorationLine: 'underline' },
   page: { flexGrow: 1, padding: 22, gap: 14 },
+  homePage: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 16, gap: 14 },
+  homeHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  homeIdentity: { flex: 1, minWidth: 0 },
+  homeTitle: { color: palette.text, fontSize: 24, fontWeight: '700', letterSpacing: -0.6 },
+  homeShop: { color: palette.muted, marginTop: 4, fontSize: 14 },
+  shopAction: { minHeight: 44, flexShrink: 0, paddingHorizontal: 9, justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: 8, backgroundColor: palette.surface },
+  shopActionText: { color: palette.text, fontSize: 13, fontWeight: '600', maxWidth: 110, textAlign: 'center' },
+  homeGrid: { flex: 1, gap: 8 },
+  homeRow: { flex: 1, flexDirection: 'row', gap: 8 },
+  homeTile: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, borderRadius: 8, padding: 12, gap: 14, alignItems: 'center', justifyContent: 'center' },
+  homeTilePrimary: { borderColor: palette.text, backgroundColor: palette.text },
+  homeTileLabel: { fontSize: 20, lineHeight: 24, fontWeight: '700', textAlign: 'center' },
+  homeIcon: { justifyContent: 'center', alignItems: 'center' },
+  listIcon: { justifyContent: 'space-between' },
+  scanIcon: { flexDirection: 'row', justifyContent: 'space-between' },
+  returnIcon: { fontWeight: '600', textAlign: 'center', includeFontPadding: false },
   checkoutPage: { flexGrow: 1, padding: 16, paddingTop: 24, gap: 16 },
   checkoutHeading: { fontSize: 28, fontWeight: '700', color: palette.text },
   checkoutSectionTitle: { fontSize: 18, fontWeight: '700', color: palette.text },
@@ -871,8 +953,4 @@ const styles = StyleSheet.create({
   pickerCard: { backgroundColor: palette.surface, borderRadius: 8, padding: 12, borderWidth: 1, borderColor: palette.divider },
   errorCard: { backgroundColor: palette.surface, borderRadius: 8, padding: 16, borderWidth: 1, borderColor: '#fecaca' },
   errorText: { color: '#991b1b', fontSize: 16, lineHeight: 22, fontWeight: '600' },
-  statsRow: { flexDirection: 'row', gap: 12 },
-  miniStat: { flex: 1, backgroundColor: palette.surface, borderRadius: 8, padding: 16, borderWidth: 1, borderColor: palette.divider },
-  miniValue: { fontSize: 28, fontWeight: '800' },
-  miniLabel: { color: palette.muted, marginTop: 4, fontWeight: '600' },
 });

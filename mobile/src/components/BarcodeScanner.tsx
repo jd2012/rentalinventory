@@ -6,12 +6,14 @@ export function BarcodeScanner({
   title,
   onScan,
   onCancel,
+  onSearch,
   statusMessage,
   singleShot = false,
 }: {
   title: string;
   onScan: (barcode: string) => void | Promise<void>;
   onCancel: () => void;
+  onSearch?: () => void;
   statusMessage?: string | null;
   singleShot?: boolean;
 }) {
@@ -107,6 +109,7 @@ export function BarcodeScanner({
         <Text style={styles.message}>{!permission ? 'Checking camera permission…' : 'Camera access is required to scan barcodes.'}</Text>
         {permission && <Pressable style={styles.button} onPress={requestPermission}><Text style={styles.buttonText}>Allow camera</Text></Pressable>}
         <Pressable accessibilityRole="button" style={styles.button} onPress={openManualEntry}><Text style={styles.buttonText}>Type barcode</Text></Pressable>
+        {onSearch && <Pressable accessibilityRole="button" style={styles.link} onPress={onSearch}><Text>Inventory search</Text></Pressable>}
         <Pressable style={styles.link} onPress={onCancel}><Text>Cancel</Text></Pressable>
       </View>
     );
@@ -143,6 +146,7 @@ export function BarcodeScanner({
             <Text style={styles.cancelText}>{torchEnabled ? 'Flashlight: On' : 'Flashlight: Off'}</Text>
           </Pressable>
         <Pressable accessibilityRole="button" disabled={locked} style={[styles.cancel, locked && styles.disabled]} onPress={openManualEntry}><Text style={styles.cancelText}>Type barcode</Text></Pressable>
+        {onSearch && <Pressable accessibilityRole="button" disabled={locked} style={styles.cancel} onPress={onSearch}><Text style={styles.cancelText}>Inventory search</Text></Pressable>}
         <Pressable style={styles.cancel} onPress={onCancel}><Text style={styles.cancelText}>Cancel</Text></Pressable>
         </View>
       </View>

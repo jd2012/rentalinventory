@@ -2,7 +2,7 @@
   "expo": {
     "name": "Rental Inventory",
     "slug": "rental-inventory",
-    "version": "0.1.4",
+    "version": "0.1.5",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "rentalinventory",
