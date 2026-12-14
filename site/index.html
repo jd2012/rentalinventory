@@ -6,7 +6,7 @@
   <title>Rental Inventory</title>
   <link rel="icon" type="image/png" href="./app-icon.png"/>
   <link rel="apple-touch-icon" href="./app-icon.png"/>
-  <link rel="stylesheet" href="./styles.css?v=11"/>
+  <link rel="stylesheet" href="./styles.css?v=12"/>
 </head>
 <body>
   <div id="locationModal" class="modal show" role="dialog" aria-modal="true" aria-labelledby="locationTitle">
@@ -42,7 +42,8 @@
         <div><dt>Due today</dt><dd id="overviewToday">—</dd></div>
         <div><dt>Due tomorrow</dt><dd id="overviewTomorrow">—</dd></div>
       </dl>
-      <section class="card overview-section">
+      <div class="grid2 dashboard-details">
+      <section class="card">
         <h2>Inventory utilization</h2>
         <progress id="overviewUtilization" aria-label="Share of in-service equipment checked out" max="1" value="0"></progress>
         <p>Checked out <strong id="overviewChecked">—</strong> · Available <strong id="overviewAvailable">—</strong></p>
@@ -51,6 +52,7 @@
         <p>Past due rentals <strong id="overviewPast">—</strong></p>
         <button id="overviewPending" hidden>Pending rentals</button>
       </section>
+      </div>
     </section>
     <section id="tab-new" class="panel checkout-panel">
       <h1>New rental</h1>
@@ -58,8 +60,8 @@
         <label>Guest pass (optional)<input name="passId" maxlength="120" autocomplete="off"></label>
         <label>Guest name<input name="guestName" maxlength="120" required autocomplete="off"></label>
         <label>Due back<input name="dueDate" type="date" required></label>
-        <p class="hint">Guest details become part of the rental record. <a href="./privacy.html">Privacy policy</a></p>
-        <button class="primary">Save pending rental</button>
+        <p class="hint form-wide">Guest details become part of the rental record. <a href="./privacy.html">Privacy policy</a></p>
+        <button class="primary form-wide">Save pending rental</button>
       </form>
     </section>
     <section id="tab-pending" class="panel checkout-panel">
@@ -229,26 +231,26 @@
     </div></section>
     <section id="tab-added" class="panel"><div class="card"><h2>Item confirmed</h2><p id="addedGear"></p><button id="scanMore" class="primary">Scan another piece</button><button id="addedDone">Done — review order</button></div></section>
     <section id="tab-inventory" class="panel"><div class="grid2">
-      <div class="card"><h2>Add inventory item</h2><form id="inventoryForm">
+      <div class="card"><h2>Add inventory item</h2><form id="inventoryForm" class="form-grid">
         <label>Inventory barcode <input name="gearId" required maxlength="120" autocomplete="off"></label>
         <label>Type <select name="gearType"><option>Ski</option><option>Snowboard</option><option>Boot</option><option>Pole</option><option>Helmet</option><option>Other</option></select></label>
         <label>Size <input name="size" maxlength="80"></label>
         <label>End of life <input name="endOfLifeDate" type="date"></label>
         <label>Service status <select name="status"><option>ACTIVE</option><option>REPAIR</option><option>RETIRED</option><option>LOST</option></select></label>
-        <label>Notes <textarea name="notes" maxlength="4000"></textarea></label>
-        <button class="primary">Create item</button>
+        <label class="form-wide">Notes <textarea name="notes" maxlength="4000"></textarea></label>
+        <button class="primary form-wide">Create item</button>
       </form></div>
       <div class="card"><h2>Inventory &amp; barcode labels</h2>
         <div class="scanrow"><input id="inventoryQuery" type="search" maxlength="120" autocomplete="off" placeholder="Barcode, type, or size" aria-label="Search inventory"><button id="inventorySearch" type="button">Search</button><button id="clearInventorySearch" type="button">Clear search</button></div>
         <p id="inventoryFeedback" role="status" aria-live="polite"></p>
         <p>Select items across pages. Labels encode the exact inventory barcode.</p>
-        <div id="inventoryRows" class="list"></div><button id="inventoryPrev">Previous</button><button id="inventoryNext">Next</button>
+        <div id="inventoryRows" class="list"></div><div class="row"><button id="inventoryPrev">Previous</button><button id="inventoryNext">Next</button></div>
         <p id="selectedCount" aria-live="polite">0 selected</p>
-        <button id="selectPage">Select this page</button><button id="clearSelection">Clear selection</button>
+        <div class="row"><button id="selectPage">Select this page</button><button id="clearSelection">Clear selection</button></div>
 <p>Print one label per selected inventory item. Choose the format matching the loaded media.</p>
         <label>Printer / label format <select id="labelMode"><option value="zebra125">Zebra GK420t — 2 × 1.25 in roll</option><option value="zebra100">Zebra GK420t — 2 × 1 in roll</option><option value="single">Individual — 3 × 1 in</option><option value="sheet">US Letter — 30 labels</option></select></label>
         <label id="labelOffsetWrap" hidden>Skip used labels (0–29) <input id="labelOffset" type="number" min="0" max="29" value="0"></label>
-        <button id="printSelected" class="primary">Print selected barcodes</button><button id="printAll">Print all matching barcodes</button>
+        <div class="row"><button id="printSelected" class="primary">Print selected barcodes</button><button id="printAll">Print all matching barcodes</button></div>
         <p>Zebra: select ZDesigner GK420t in the print dialog, match the paper size, use 100% scale and turn headers/footers off. Sheet mode retains 30 labels per US Letter page (2⅝ × 1 inch). Preview and test one label before a batch.</p>
       </div></div></section>
     <section id="tab-admin" class="panel"><div class="card">

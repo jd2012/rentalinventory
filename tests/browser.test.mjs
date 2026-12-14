@@ -117,6 +117,21 @@ test('browser checkout, persisted due date, return, inventory/admin, individual 
    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, label + ' at ' + width);
   }
  }
+ for (const width of [390, 768, 1440, 1920]) {
+  await page.setViewportSize({width,height:900});
+  await page.getByRole('button',{name:'Dashboard',exact:true}).click();
+  const newRental = await page.locator('#overviewNew').boundingBox();
+  const returns = await page.locator('#overviewReturn').boundingBox();
+  assert.equal(returns.y > newRental.y,width <= 550,'dashboard actions stack only on narrow screens');
+  const footer = await page.locator('footer').boundingBox();
+  assert.ok(footer.y + footer.height >= 899,'short views reach the viewport bottom');
+  await page.screenshot({path:'test-results/viewport-dashboard-'+width+'.png',fullPage:true});
+  await page.locator('#overviewNew').click();
+  const guest = await page.locator('#pendingCreate [name=guestName]').boundingBox();
+  const due = await page.locator('#pendingCreate [name=dueDate]').boundingBox();
+  assert.equal(due.y > guest.y,width < 864,'rental fields stack below the form breakpoint');
+  await page.screenshot({path:'test-results/viewport-rental-'+width+'.png',fullPage:true});
+ }
  await page.getByRole('button', {name: 'Open app menu', exact: true}).focus();
  await page.keyboard.press('Tab');
  assert.equal(await page.getByRole('button', {name: 'Dashboard', exact: true}).evaluate(element => {

@@ -658,7 +658,8 @@ function RentalHome({shopName, onChangeShop, onLock, onNew, onOpen, onReturn, on
   onReturn: () => void;
   onScan: () => void;
 }) {
-  const {width, height} = useWindowDimensions();
+  const {width, height, fontScale} = useWindowDimensions();
+  const stackTiles = width / Math.max(1, fontScale) < 360;
   const iconSize = Math.max(42, Math.min(68, Math.min(width,height) * 0.19));
 
   return <InsetView style={styles.safe}>
@@ -671,11 +672,11 @@ function RentalHome({shopName, onChangeShop, onLock, onNew, onOpen, onReturn, on
         <AppMenu onChangeShop={onChangeShop} onLock={onLock} />
       </View>
       <View style={styles.homeGrid}>
-        <View style={styles.homeRow}>
+        <View style={[styles.homeRow, stackTiles && styles.homeRowStack]}>
           <HomeTile label="New Rental" icon="new" size={iconSize} onPress={onNew} />
           <HomeTile label="Open Rentals" icon="open" size={iconSize} onPress={onOpen} />
         </View>
-        <View style={styles.homeRow}>
+        <View style={[styles.homeRow, stackTiles && styles.homeRowStack]}>
           <HomeTile label="Return Rental" icon="return" size={iconSize} onPress={onReturn} />
           <HomeTile label="Scan Gear" icon="scan" size={iconSize} onPress={onScan} />
         </View>
@@ -717,6 +718,8 @@ function PendingWorkflow({initial, defaultDue, onChange, onBack, onPassCheckout}
   initial: 'new' | 'list'; defaultDue: string; onChange: () => void; onBack: () => void;
   onPassCheckout: () => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const alignFields = width / Math.max(1, fontScale) >= 620;
   const [page, setPage] = useState<'new' | 'list' | 'equipment' | 'review'>(initial);
   const [name, setName] = useState('');
   const [pass, setPass] = useState('');
@@ -793,8 +796,14 @@ function PendingWorkflow({initial, defaultDue, onChange, onBack, onPassCheckout}
       {page === 'new' && <>
         <RentalField label="Guest pass (optional)" value={pass} onChangeText={setPass} maxLength={120} />
         <SecondaryButton label="Scan guest pass" onPress={() => setScanning('pass')} />
-        <RentalField label="Guest name" value={name} onChangeText={setName} maxLength={120} />
-        <RentalField label="Due back (YYYY-MM-DD)" value={due} onChangeText={setDue} maxLength={10} />
+        <View style={[styles.checkoutFields, alignFields && styles.checkoutFieldsAcross]}>
+          <View style={alignFields && styles.checkoutFieldGrow}>
+            <RentalField label="Guest name" value={name} onChangeText={setName} maxLength={120} />
+          </View>
+          <View style={alignFields && styles.checkoutFieldGrow}>
+            <RentalField label="Due back (YYYY-MM-DD)" value={due} onChangeText={setDue} maxLength={10} />
+          </View>
+        </View>
         <Text style={styles.note}>Guest details become part of the rental record.</Text>
         <AppLinks />
         <PrimaryButton label="Save pending rental" disabled={busy || !name.trim() || !due}
@@ -980,7 +989,8 @@ const styles = StyleSheet.create({
   menuContent: { padding: 16, gap: 12 },
   homeGrid: { flex: 1, gap: 8 },
   homeRow: { flex: 1, flexDirection: 'row', gap: 8 },
-  homeTile: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, borderRadius: control.radius, padding: 12, gap: 14, alignItems: 'center', justifyContent: 'center' },
+  homeRowStack: { flexDirection: 'column' },
+  homeTile: { flex: 1, minWidth: 0, minHeight: 116, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, borderRadius: control.radius, padding: 12, gap: 14, alignItems: 'center', justifyContent: 'center' },
   homeTilePrimary: { borderColor: palette.primary, backgroundColor: palette.primary },
   homeTileLabel: { fontSize: 20, lineHeight: 24, fontWeight: '700', textAlign: 'center' },
   homeIcon: { justifyContent: 'center', alignItems: 'center' },
@@ -989,6 +999,9 @@ const styles = StyleSheet.create({
   returnCurve: { position: 'absolute', top: 0, right: 0, left: '18%', bottom: '17%', borderWidth: 4, borderLeftWidth: 0, borderTopRightRadius: 18, borderBottomRightRadius: 18 },
   returnArrow: { position: 'absolute', bottom: 0, left: 0, width: '28%', aspectRatio: 1, borderLeftWidth: 4, borderBottomWidth: 4, transform: [{ rotate: '45deg' }] },
   checkoutPage: { flexGrow: 1, padding: 16, paddingTop: 20, gap: 14, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  checkoutFields: { gap: 12 },
+  checkoutFieldsAcross: { flexDirection: 'row', alignItems: 'flex-end' },
+  checkoutFieldGrow: { flex: 1, minWidth: 0 },
   checkoutHeading: { fontSize: 28, fontWeight: '700', color: palette.text },
   checkoutSectionTitle: { fontSize: 18, fontWeight: '700', color: palette.text },
   checkoutLabel: { fontSize: 14, fontWeight: '700', color: palette.text, marginBottom: 4 },
