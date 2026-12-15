@@ -1,26 +1,9 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
-import {Card, ConfigProvider, DatePicker, Statistic} from 'antd';
+import {ConfigProvider, DatePicker} from 'antd';
 import dayjs from 'dayjs';
 
 const theme = {token: {colorPrimary: '#00474f', borderRadius: 6}};
-function dashboard(id, read, sources) {
-  const root = createRoot(document.getElementById(id));
-  function refresh() {
-    root.render(<ConfigProvider theme={theme}>{read().map(([title, value]) =>
-      <Card key={title} size="small"><Statistic title={title} value={value}/></Card>
-    )}</ConfigProvider>);
-  }
-  const observer = new MutationObserver(refresh);
-  sources.forEach(source => observer.observe(document.getElementById(source), {childList:true, subtree:true, characterData:true}));
-  refresh();
-}
-dashboard('inventoryStats', () => [
-  ['Matching items', document.querySelectorAll('#inventoryRows .item').length],
-  ['Labels selected', parseInt(document.getElementById('selectedCount').textContent, 10) || 0]
-], ['inventoryRows','selectedCount']);
-
-
 // Keep the form controls authoritative for validation, keyboard entry and resets.
 const dialog = document.createElement('dialog');
 dialog.className = 'rental-calendar';

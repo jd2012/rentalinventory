@@ -31,10 +31,10 @@ test('browser checkout, persisted due date, return, inventory/admin, individual 
  await frame.getByRole('button',{name:'Close preview'}).click();
  for(let n=2;n<=31;n++)await db.prepare("INSERT INTO inventory(gear_id,gear_type,status,shop_id) VALUES(?,'Ski','ACTIVE','mountain-village')").bind('SKI-TEST-'+String(n).padStart(3,'0')).run();
  await page.locator('#inventorySearch').click();await page.locator('#inventoryRows .item').nth(30).waitFor();
- await page.locator('#inventoryQuery').fill('SKI-TEST-015');await page.locator('#inventoryFeedback').getByText('Showing 1 items',{exact:false}).waitFor();assert.equal(await page.locator('#inventoryRows .item').count(),1);
+ await page.locator('#inventoryQuery').fill('SKI-TEST-015');await page.locator('#inventoryFeedback').getByText('Showing 1 item',{exact:false}).waitFor();assert.equal(await page.locator('#inventoryRows .item').count(),1);
  await page.locator('#inventoryQuery').fill('NOT-A-BARCODE');await page.locator('#inventoryFeedback').getByText('No matches',{exact:false}).waitFor();assert.equal(await page.locator('#inventoryRows .item').count(),0);
  await page.locator('#clearInventorySearch').click();await page.locator('#inventoryRows .item').nth(30).waitFor();
- await page.locator('#selectPage').click();await page.locator('#printSelected').click();await page.locator('#labelMode').selectOption('sheet');await page.getByRole('button',{name:'Preview labels'}).click();
+ await page.locator('#inventoryRows input').first().check();assert.ok(await page.locator('#selectPage').evaluate(box=>box.indeterminate));await page.locator('#selectPage').check();await page.locator('#selectPage').uncheck();assert.equal(await page.locator('#inventoryRows input:checked').count(),0);await page.locator('#selectPage').check();await page.locator('#printSelected').click();await page.locator('#labelMode').selectOption('sheet');await page.getByRole('button',{name:'Preview labels'}).click();
  assert.equal(await page.frameLocator('#labelPreview').locator('.sheet').count(),2);assert.equal(await page.frameLocator('#labelPreview').locator('svg').count(),31);
  const codes=await page.frameLocator('#labelPreview').locator('.label strong').allTextContents();assert.equal(new Set(codes).size,31);
  await mkdir('test-results',{recursive:true});await page.locator('#labelPreview').screenshot({path:'test-results/labels.png'});
@@ -153,5 +153,21 @@ test('browser checkout, persisted due date, return, inventory/admin, individual 
  }), true);
  assert.deepEqual(errors,[]);
  await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'Inventory & labels',exact:true}).click();await page.screenshot({path:'test-results/mobile-web.png',fullPage:true});
+ await page.getByRole('radio',{name:'Batch',exact:true}).check();
+ assert.equal(await page.locator('#inventoryNotes').isVisible(),false);
+ await page.locator('#serialNumber').fill('1');
+ await page.getByLabel('Last serial number').fill('3');
+ await page.locator('#gearSize').fill('77');
+ await page.getByRole('button',{name:'Create batch',exact:true}).click();
+ await page.locator('#inventoryCreateStatus').getByText('Created 3 inventory items.').waitFor();
+ await page.locator('#serialNumber').fill('091');
+ await page.getByLabel('Last serial number').fill('093');
+ await page.locator('#gearSize').fill('180');
+ await page.getByRole('button',{name:'Create batch and print'}).click();
+ await page.locator('#labelQuantity').getByText('3 labels',{exact:true}).waitFor();
+ await page.locator('#labelMode').selectOption('sheet');
+ await page.getByRole('button',{name:'Preview labels'}).click();
+ const printed=await page.frameLocator('#labelPreview').locator('.label strong').allTextContents();
+ assert.deepEqual(printed.map(code=>code.slice(-3)),['091','092','093']);
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));if(mf)await mf.dispose();}
 });

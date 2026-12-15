@@ -251,7 +251,7 @@ button > .ant-icon:first-child:not(:only-child) { margin-inline-end: 8px; }
 .about-page li a, #openAbout { display:inline-flex; align-items:center; min-height:44px }
 #openAbout { gap:8px; padding-inline:12px }
 
-#inventoryRows .item { display:grid; grid-template-columns: 30px minmax(0,1fr) 6.25rem 44px 44px; align-items:center; gap:6px }
+#inventoryRows .item { display:grid; grid-template-columns: 44px minmax(0,1fr) 6.25rem 44px; align-items:center; gap:6px }
 #inventoryRows .item input { width:20px; min-height:20px; margin:0 }
 #inventoryRows .item .badge { justify-self:start; align-self:center }
 #inventoryRows .item button { width:44px; height:44px; padding:0; display:grid; place-items:center }
@@ -259,8 +259,8 @@ button > .ant-icon:first-child:not(:only-child) { margin-inline-end: 8px; }
 #labelSettingsForm { display:grid; gap:14px }
 #labelSettingsForm summary { cursor:pointer }
 @media(max-width:480px) {
-  #inventoryRows .item { grid-template-columns:30px minmax(0,1fr) 44px 44px }
-  #inventoryRows .item input { grid-area:1 / 1 }
+  #inventoryRows .item { grid-template-columns:44px minmax(0,1fr) 44px }
+  #inventoryRows .sheet-choice { grid-area:1 / 1 }
   #inventoryRows .item .left { grid-area:1 / 2 }
   #inventoryRows .item .badge { grid-column:2; grid-row:2 }
   #inventoryRows .item button { grid-row:1 / span 2 }
@@ -298,3 +298,27 @@ button > .ant-icon:first-child:not(:only-child) { margin-inline-end: 8px; }
 #exportOptions button { display:block; width:100%; text-align:left; border:0 }
 #resumeGate:not([hidden]),#labelBackdrop { position:fixed; inset:0; z-index:100; display:grid; place-items:center; background:var(--canvas) }
 #labelBackdrop { background:var(--scrim) }
+
+.inventory-search { display:flex; align-items:center; gap:8px }
+.inventory-query { position:relative; flex:1; min-width:0 }
+#inventoryQuery { width:100%; height:44px; padding:0 52px 0 16px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); color:var(--ink) }
+#inventoryQuery::-webkit-search-cancel-button { display:none }
+.inventory-search button { display:grid; place-items:center; width:44px; height:44px; padding:0; border-radius:50% }
+#clearInventorySearch { position:absolute; top:0; right:4px; border:0; background:transparent; color:var(--muted) }
+#inventoryQuery:placeholder-shown + #clearInventorySearch { visibility:hidden }
+.inventory-summary { margin:8px 0; font-size:.875rem; color:var(--muted) }
+
+.bulk-select { display:flex; align-items:center; gap:16px; min-height:44px; margin:0 }
+.bulk-select input { margin:0; width:20px; height:20px; min-height:0 }
+#tab-admin.active:has(#adminContent[hidden]) { display:grid; place-items:center; min-height:60dvh }
+#tab-admin:has(#adminContent[hidden]) > .card { width:min(100%,28rem); padding:clamp(16px,4vw,32px); text-align:center }
+#adminLogin label { text-align:start }
+
+.entry-mode { display:inline-flex; margin-bottom:12px; border:1px solid var(--border); border-radius:var(--radius); overflow:hidden }
+.entry-mode label,.sheet-choice { position:relative; display:inline-grid; place-items:center; cursor:pointer; margin:0 }
+.entry-mode label { min-height:44px; min-width:6rem; padding:0 12px }
+.entry-mode label:has(:checked),.sheet-choice:has(:checked) { background:var(--primary); color:var(--surface) }
+.entry-mode input,#inventoryRows .sheet-choice input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; margin:0 }
+.sheet-choice { width:44px; height:44px; border-radius:var(--radius) }
+.sheet-choice .ant-icon { width:22px; height:22px }
+.entry-mode label:has(:focus-visible),.sheet-choice:has(:focus-visible) { outline:3px solid var(--ant-focus); outline-offset:-3px }

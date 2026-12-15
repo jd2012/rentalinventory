@@ -764,7 +764,7 @@ function init(){
   async function loadInventory(){
     var request=++inventoryRequest,query=$('inventoryQuery').value.trim();
     $('inventoryFeedback').textContent='Searching…';
-    $('selectPage').disabled=$('printAll').disabled=true;
+    $('selectPage').disabled=true;
     var r={items:[]};
     try {
       let batch;
@@ -774,22 +774,32 @@ function init(){
         r.items.push(...batch.items);
       } while(batch.hasMore);
     }
-    catch(e){if(request!==inventoryRequest)return;inventoryPage=[];$('inventoryRows').replaceChildren();$('inventoryFeedback').textContent='Search failed: '+(e.message||String(e))+'. Try Search again.';throw e;}
+    catch(e){if(request!==inventoryRequest)return;inventoryPage=[];selectionCount();$('inventoryRows').replaceChildren();$('inventoryFeedback').textContent='Search failed: '+(e.message||String(e))+'. Try Search again.';throw e;}
     if(request!==inventoryRequest)return;
     inventoryPage=r.items;
     var location=$('selectedLocation').textContent;
-    $('inventoryFeedback').textContent=r.items.length?'Showing '+r.items.length+' items in '+location+(query?' matching “'+query+'”':'')+'.':query?'No matches in '+location+'. Try another barcode, type, or size, or clear the search.':'No equipment is assigned to '+location+'. Add inventory here or change shops.';
+    const source=document.createElement('em');
+    source.textContent=location;
+    const prefix=r.items.length?'Showing '+r.items.length+(r.items.length===1?' item in ':' items in '):query?'No matches in ':'No equipment is assigned to ';
+    const suffix=r.items.length?(query?' matching “'+query+'”.':'.'):query?'. Try another barcode, type, or size, or clear the search.':'. Add inventory here or change shops.';
+    $('inventoryFeedback').replaceChildren(prefix,source,suffix);
     $('inventoryRows').replaceChildren();
     r.items.forEach(function(i){
       var row=renderItemRow(i.gearId,[i.gearType,i.size].filter(Boolean).join(' • '),i.checkedOut?'Checked out':i.status==='ACTIVE'?'Available':i.status,i.status==='ACTIVE'&&!i.checkedOut?'good':'warn');
       var check=document.createElement('input'); check.type='checkbox';check.checked=selected.has(i.gearId);check.setAttribute('aria-label','Select '+i.gearId);
-      check.onchange=()=>{if(check.checked) selected.set(i.gearId,i); else selected.delete(i.gearId); selectionCount();}; row.prepend(check);
+      check.onchange=()=>{if(check.checked) selected.set(i.gearId,i); else selected.delete(i.gearId); selectionCount();};
+      const sheet=document.createElement('label');
+      sheet.className='sheet-choice';
+      sheet.title='Select '+i.gearId+' for label printing';
+      sheet.innerHTML='<svg class="ant-icon" aria-hidden="true"><use href="./vendor/ant-icons.svg#sheet"/></svg>';
+      sheet.prepend(check);
+      row.prepend(sheet);
       row.appendChild(iconButton('Print label','printer',()=>chooseLabels([i])));
-      row.appendChild(iconButton('Add to sheet','sheet',()=>{selected.set(i.gearId,i);check.checked=true;selectionCount();}));
       $('inventoryRows').appendChild(row);
     });
     if(!r.items.length) $('inventoryRows').textContent='No inventory matches.';
-    $('selectPage').disabled=$('printAll').disabled=!r.items.length;
+    $('selectPage').disabled=!r.items.length;
+    selectionCount();
   }
   function iconButton(label,icon,action){
     const control=button(label,action);
@@ -806,7 +816,11 @@ function init(){
     $('labelQuantity').textContent=records.length+(records.length===1?' label':' labels');
     $('labelSettings').showModal();
   }
-  function selectionCount(){ $('selectedCount').textContent=selected.size+' selected'; }
+  function selectionCount(){
+    const matches=inventoryPage.filter(item=>selected.has(item.gearId)).length;
+    $('selectPage').checked=matches>0 && matches===inventoryPage.length;
+    $('selectPage').indeterminate=matches>0 && matches<inventoryPage.length;
+    $('selectedCount').textContent=selected.size+(selected.size===1?' label selected':' labels selected'); }
   async function printLabels(records,mode){
     if(!records.length) throw new Error('Select at least one item.');
     var offset=mode==='sheet'?Number($('labelOffset').value):0;
@@ -1008,23 +1022,67 @@ function init(){
     function updateBarcode(){
       const {gearType,size,serialNumber}=inventoryForm.elements;
       const barcode=inventoryBarcode(shopId,gearType.value,size.value,serialNumber.value);
-      $('barcodeText').value=barcode;
+      const end=inventoryForm.elements.endSerial;
+      const last=inventoryBarcode(shopId,gearType.value,size.value,end.value);
+      const count=Number(end.value)-Number(serialNumber.value)+1;
+      end.setCustomValidity(!end.disabled && end.value && count<1?'Last serial must be at least the first serial.':'');
+      $('barcodeText').value=end.disabled?barcode:barcode && last && count>0?barcode+' – '+last+' ('+count+' items)':'';
       size.setCustomValidity(size.value && !inventoryBarcode(shopId,gearType.value,size.value,'001') ? 'Use a size such as 160, 26.5 or XL.' : '');
       return barcode;
     }
     inventoryForm.addEventListener('input',updateBarcode);
     inventoryForm.addEventListener('reset',()=>{$('barcodeText').value=''; inventoryForm.elements.size.setCustomValidity('');});
-    $('inventoryForm').onsubmit=async function(e){e.preventDefault();var b=this.querySelector('button');b.disabled=true;try{var values=Object.fromEntries(new FormData(this));values.gearId=updateBarcode();await api('/api/inventory/create',values);setStatus('Created '+values.gearId);this.reset();await loadInventory();}catch(e){showError(e);}finally{b.disabled=false;}};
+    const createButton=inventoryForm.querySelector('button');
+    document.querySelector('.entry-mode').onchange=()=>{
+      const batch=$('batchMode').checked;
+      $('endSerialField').hidden=inventoryForm.elements.endSerial.disabled=!batch;
+      $('inventoryNotes').hidden=inventoryForm.elements.notes.disabled=batch;
+      $('createPrintBatch').hidden=!batch;
+      $('serialLabel').textContent=batch?'First serial number':'Serial number';
+      createButton.textContent=batch?'Create batch':'Create item';
+      updateBarcode();
+    };
+    inventoryForm.onsubmit=async event=>{
+      event.preventDefault();
+      if(createButton.disabled)return;
+      const printBatch=event.submitter===$('createPrintBatch');
+      createButton.disabled=$('createPrintBatch').disabled=true;
+      const values=Object.fromEntries(new FormData(inventoryForm));
+      const batch=$('batchMode').checked;
+      const feedback=$('inventoryCreateStatus');
+      feedback.textContent=batch?'Creating batch…':'Creating item…';
+      try {
+        const result=await api(batch?'/api/inventory/batch':'/api/inventory/create',values);
+        setStatus(batch?'Created '+result.created+' inventory items':'Created '+result.gearId);
+        if(batch && printBatch){
+          const labels=Array.from({length:result.created},(_,index)=>({
+            gearId:inventoryBarcode(shopId,values.gearType,values.size,String(Number(values.serialNumber)+index)),
+            gearType:values.gearType,size:values.size
+          }));
+          chooseLabels(labels);
+        }
+        inventoryForm.reset();
+        feedback.textContent=batch?'Created '+result.created+' inventory items.':'Created '+result.gearId+'.';
+        updateBarcode();
+        await loadInventory();
+      } catch(error){feedback.textContent=error.message;showError(error);} finally {createButton.disabled=$('createPrintBatch').disabled=false;}
+    };
     function searchInventory(){clearTimeout(inventorySearchTimer);loadInventory().catch(showError);}
     $('inventorySearch').onclick=searchInventory;
-    $('inventoryQuery').oninput=()=>{++inventoryRequest;$('selectPage').disabled=$('printAll').disabled=true;clearTimeout(inventorySearchTimer);inventorySearchTimer=setTimeout(searchInventory,250);};
+    $('inventoryQuery').oninput=()=>{++inventoryRequest;$('selectPage').disabled=true;clearTimeout(inventorySearchTimer);inventorySearchTimer=setTimeout(searchInventory,250);};
     $('inventoryQuery').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();searchInventory();}};
-    $('clearInventorySearch').onclick=()=>{$('inventoryQuery').value='';searchInventory();};
-    $('selectPage').onclick=()=>{inventoryPage.forEach(i=>selected.set(i.gearId,i));selectionCount();loadInventory().catch(showError);};
-    $('clearSelection').onclick=()=>{selected.clear();selectionCount();loadInventory().catch(showError);};
+    $('clearInventorySearch').onclick=()=>{$('inventoryQuery').value='';$('inventoryQuery').focus();searchInventory();};
+    $('selectPage').onchange=event=>{
+      const checked=event.target.checked;
+      inventoryPage.forEach(item=>{
+        if(checked)selected.set(item.gearId,item);
+        else selected.delete(item.gearId);
+      });
+      $('inventoryRows').querySelectorAll('input[type=checkbox]').forEach(box=>{box.checked=checked;});
+      selectionCount();
+    };
     $('labelMode').onchange=()=>{$('labelOffsetWrap').hidden=$('labelMode').value!=='sheet';};
     $('printSelected').onclick=()=>chooseLabels(Array.from(selected.values()));
-    $('printAll').onclick=()=>chooseLabels(inventoryPage);
     $('cancelLabels').onclick=()=>$('labelSettings').close();
     $('labelSettingsForm').onsubmit=async event=>{
       event.preventDefault();

@@ -8,7 +8,7 @@ await writeFile('mobile/src/ant-colors.json', JSON.stringify(colors, null, 2) + 
 await writeFile('site/vendor/ant-colors.css', ':root {\n' + Object.entries(colors)
   .map(([name, color]) => `  --ant-${name}: ${color};`).join('\n') + '\n}\n');
 
-const icons = { share: 'ShareAltOutlined', edit: 'EditOutlined', delete: 'DeleteOutlined', refresh: 'ReloadOutlined', printer: 'PrinterOutlined', sheet: 'FileAddOutlined', menu: 'MenuOutlined', new: 'PlusOutlined', return: 'RollbackOutlined',
+const icons = { search: 'SearchOutlined', clear: 'CloseCircleOutlined', save: 'SaveOutlined', edit: 'EditOutlined', delete: 'DeleteOutlined', refresh: 'ReloadOutlined', printer: 'PrinterOutlined', sheet: 'FileAddOutlined', menu: 'MenuOutlined', new: 'PlusOutlined', return: 'RollbackOutlined',
   shop: 'ShopOutlined', lock: 'LockOutlined', about: 'InfoCircleOutlined' };
 const symbols = Object.entries(icons).map(([id, name]) => {
   const { icon } = require('@ant-design/icons-svg/lib/asn/' + name).default;

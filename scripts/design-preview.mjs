@@ -12,6 +12,7 @@ const types = {
 };
 const worker = new Miniflare({
   modules: true,
+  d1Persist: process.env.PREVIEW_D1_PATH || undefined,
   scriptPath: 'worker/worker.js',
   compatibilityDate: '2026-08-06',
   d1Databases: ['DB'],
@@ -23,27 +24,29 @@ const worker = new Miniflare({
 });
 
 const db = await worker.getD1Database('DB');
-for (const path of [
-  'worker/schema.sql',
-  'worker/migrations/0002_shared_workflows.sql',
-  'worker/migrations/0003_resorts_shops.sql',
-  'worker/migrations/0006_pending_rental_checkout.sql',
-  'worker/migrations/0007_remove_guest_age.sql',
-  'worker/migrations/0008_inventory_acquisition.sql',
-]) {
-  const sql = (await readFile(path, 'utf8')).replace(/--[^\n]*/g, '');
-  for (const statement of sql.match(/\s*(?:CREATE TRIGGER[\s\S]*?\nEND;|[^;]+;)/g) || []) {
-    await db.prepare(statement.trim()).run();
+if (!await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='inventory'").first()) {
+  for (const path of [
+    'worker/schema.sql',
+    'worker/migrations/0002_shared_workflows.sql',
+    'worker/migrations/0003_resorts_shops.sql',
+    'worker/migrations/0006_pending_rental_checkout.sql',
+    'worker/migrations/0007_remove_guest_age.sql',
+    'worker/migrations/0008_inventory_acquisition.sql',
+  ]) {
+    const sql = (await readFile(path, 'utf8')).replace(/--[^\n]*/g, '');
+    for (const statement of sql.match(/\s*(?:CREATE TRIGGER[\s\S]*?\nEND;|[^;]+;)/g) || []) {
+      await db.prepare(statement.trim()).run();
+    }
   }
-}
-const sampleGear = [
-  ['MV-SKI-001', 'Ski', 'mountain-village'],
-  ['MV-BOARD-002', 'Snowboard', 'mountain-village'],
-  ['CV-SKI-001', 'Ski', 'canyons-village'],
-  ['CV-BOARD-002', 'Snowboard', 'canyons-village'],
-];
-for (const row of sampleGear) {
-  await db.prepare("INSERT INTO inventory (gear_id, gear_type, shop_id, status) VALUES (?, ?, ?, 'ACTIVE')").bind(...row).run();
+  const sampleGear = [
+    ['MV-SKI-001', 'Ski', 'mountain-village'],
+    ['MV-BOARD-002', 'Snowboard', 'mountain-village'],
+    ['CV-SKI-001', 'Ski', 'canyons-village'],
+    ['CV-BOARD-002', 'Snowboard', 'canyons-village'],
+  ];
+  for (const row of sampleGear) {
+    await db.prepare("INSERT INTO inventory (gear_id, gear_type, shop_id, status) VALUES (?, ?, ?, 'ACTIVE')").bind(...row).run();
+  }
 }
 
 createServer(async (request, response) => {

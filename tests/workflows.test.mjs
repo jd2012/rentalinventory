@@ -237,3 +237,15 @@ test('pending rentals support passless checkout, shop isolation, revision checks
  await pending('discard',withPass);
  assert.equal((await pending('list',{})).rentals.length,0);
 });
+
+test('inventory batches include both endpoints and roll back a range with a duplicate',async()=>{
+ const item={gearType:'Ski',size:'177',serialNumber:'001',endSerial:'030'};
+ const batch=await ok('/api/inventory/batch',item);
+ assert.equal(batch.created,30);
+ const overlap=await call('/api/inventory/batch',{...item,serialNumber:'029',endSerial:'031'},{...auth});
+ assert.equal(overlap.status,409);
+ const results=await ok('/api/inventory/search',{q:'SK-177-',limit:100});
+ assert.equal(results.items.length,30);
+ assert.ok(results.items[0].gearId.endsWith('-001'));
+ assert.ok(results.items[29].gearId.endsWith('-030'));
+});

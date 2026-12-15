@@ -231,25 +231,30 @@
     </div></section>
     <section id="tab-added" class="panel"><div class="card"><h2>Item confirmed</h2><p id="addedGear"></p><button id="scanMore" class="primary">Scan another piece</button><button id="addedDone">Done — review order</button></div></section>
     <section id="tab-inventory" class="panel"><div class="grid2">
-      <div class="card"><h2>Add inventory item</h2><form id="inventoryForm" class="form-grid">
-        <label>Serial number <input id="serialNumber" name="serialNumber" required inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3" placeholder="001" autocomplete="off"></label>
+      <div class="card"><h2>Add inventory</h2><div class="entry-mode" role="group" aria-label="Inventory entry mode"><label><input type="radio" name="entryMode" checked> Individual</label><label><input id="batchMode" type="radio" name="entryMode"> Batch</label></div><form id="inventoryForm" class="form-grid">
+        <label><span id="serialLabel">Serial number</span><input id="serialNumber" name="serialNumber" required inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3" placeholder="001" autocomplete="off"></label>
+        <label id="endSerialField" hidden>Last serial number<input name="endSerial" disabled required inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3" placeholder="030"></label>
         <label>Type <select id="inventoryType" name="gearType"><option>Ski</option><option>Snowboard</option><option>Ski Boot</option><option>Snowboard Boot</option><option>Pole</option><option>Helmet</option></select></label>
         <label>Size <input id="gearSize" name="size" required maxlength="80" title="Use letters, numbers, spaces or a decimal point"></label>
         <label>Acquisition year <input name="acquisitionYear" inputmode="numeric" maxlength="4" pattern="[1-9][0-9]{3}"></label>
         <label>Service status <select name="status"><option>ACTIVE</option><option>REPAIR</option><option>RETIRED</option><option>LOST</option></select></label>
         <label>Barcode text <output id="barcodeText" for="serialNumber gearSize inventoryType"></output></label>
-        <label class="form-wide">Notes <textarea name="notes" maxlength="4000"></textarea></label>
-        <button class="primary form-wide">Create item</button>
+        <label id="inventoryNotes" class="form-wide">Notes <textarea name="notes" maxlength="4000"></textarea></label>
+        <div class="row form-wide"><button class="primary">Create item</button><button id="createPrintBatch" hidden>Create batch and print</button></div><output id="inventoryCreateStatus" class="form-wide" role="status"></output>
       </form></div>
       <div class="card"><h2>Inventory &amp; barcode labels</h2>
-        <div id="inventoryStats" class="dashboard-stats"></div><div class="scanrow"><input id="inventoryQuery" type="search" maxlength="120" autocomplete="off" placeholder="Barcode, type, or size" aria-label="Search inventory"><button id="inventorySearch" type="button">Search</button><button id="clearInventorySearch" type="button">Clear search</button></div>
-        <p id="inventoryFeedback" role="status" aria-live="polite"></p>
-        <p>Select equipment to add its barcode to a label sheet.</p>
+        <div class="inventory-search">
+          <div class="inventory-query"><input id="inventoryQuery" type="search" maxlength="120" autocomplete="off" placeholder="Barcode, type, or size" aria-label="Search inventory">
+            <button id="clearInventorySearch" type="button" aria-label="Clear search" title="Clear search"><svg class="ant-icon" aria-hidden="true"><use href="./vendor/ant-icons.svg#clear"/></svg></button>
+          </div>
+          <button id="inventorySearch" class="primary" type="button" aria-label="Search" title="Search"><svg class="ant-icon" aria-hidden="true"><use href="./vendor/ant-icons.svg#search"/></svg></button>
+        </div>
+        <p class="inventory-summary" role="status"><span id="inventoryFeedback"></span> · <span id="selectedCount">0 labels selected</span></p>
+        <label class="bulk-select"><input id="selectPage" type="checkbox" disabled> Select all matches</label>
         <div id="inventoryRows" class="list"></div>
-        <p id="selectedCount" aria-live="polite">0 selected</p>
-        <div class="row"><button id="selectPage">Select all matches</button><button id="clearSelection">Clear selection</button></div>
 
-        <div class="row"><button id="printSelected" class="primary">Print selected barcodes</button><button id="printAll">Print all matching barcodes</button></div>
+
+        <div class="row"><button id="printSelected" class="primary">Print selected barcodes</button></div>
 
       </div></div></section>
     <section id="tab-admin" class="panel"><div class="card">
@@ -258,7 +263,7 @@
       <div id="adminContent" hidden>
         <div class="admin-selector"><label>Records <select id="adminTable"><option value="inventory">Inventory</option><option value="rentals">Rentals</option><option value="items">Rental items &amp; assignment history</option><option value="meta">System metadata</option></select></label>
         <button id="adminRefresh" class="admin-icon" aria-label="Refresh" title="Refresh"><svg class="ant-icon" aria-hidden="true"><use href="./vendor/ant-icons.svg#refresh"/></svg></button><button id="adminLock" class="admin-icon" type="button" aria-label="Lock database" title="Lock database"><svg class="ant-icon" aria-hidden="true"><use href="./vendor/ant-icons.svg#lock"/></svg></button></div>
-        <p id="databaseStats" role="status"></p><div class="admin-tools"><form id="recordsSearchForm" role="search"><input type="search" id="adminSearch" placeholder="Search records" aria-label="Search records" autocomplete="off" maxlength="120"><button class="primary">Search</button></form><div class="export-tools"><button id="exportToggle" type="button" class="admin-icon" aria-label="Export records" aria-expanded="false" aria-controls="exportOptions" title="Export records"><svg class="ant-icon" aria-hidden="true"><use href="./vendor/ant-icons.svg#share"/></svg></button><div id="exportOptions" hidden><button id="exJson">Export JSON backup</button><button id="exCsv">Export rental CSV</button></div></div></div>
+        <p id="databaseStats" role="status"></p><div class="admin-tools"><form id="recordsSearchForm" role="search"><input type="search" id="adminSearch" placeholder="Search records" aria-label="Search records" autocomplete="off" maxlength="120"><button class="primary admin-icon" aria-label="Search records" title="Search records"><svg class="ant-icon" aria-hidden="true"><use href="./vendor/ant-icons.svg#search"/></svg></button></form><div class="export-tools"><button id="exportToggle" type="button" class="admin-icon" aria-label="Export records" aria-expanded="false" aria-controls="exportOptions" title="Export records"><svg class="ant-icon" aria-hidden="true"><use href="./vendor/ant-icons.svg#save"/></svg></button><div id="exportOptions" hidden><button id="exJson">Export JSON backup</button><button id="exCsv">Export rental CSV</button></div></div></div>
         <div class="table-scroll"><table id="adminRecords"></table></div>
         <div class="admin-pages"><button id="adminPrev">Previous</button><span id="adminPage"></span><button id="adminNext">Next</button></div>
         <dialog closedby="any" id="editDialog" class="app-dialog" aria-labelledby="editTitle"><form id="recordEditor"><h2 id="editTitle">Edit record</h2><p id="editError" role="alert"></p><div id="recordFields"></div><button class="primary">Save changes</button><button id="cancelEdit" type="button">Cancel</button></form></dialog>
@@ -268,7 +273,7 @@
 
   <footer class="footer">
     <div id="dbStatus" role="status">Loading…</div>
-    <div>Shared rental database • Internet required</div>
+    <div>© Untracked Logic LLC</div>
   </footer>
 
   <!-- Modal -->

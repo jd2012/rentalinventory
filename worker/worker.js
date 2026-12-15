@@ -159,6 +159,27 @@ async function api(req,env,path,b) {
     return {items:result.slice(0,limit),hasMore:result.length>limit};
   }
   if(['/api/inventory/gear','/api/inventory/get'].includes(path)) { post(); const gearId=str(b.gearId,'gearId'); const v=await inventory(env,gearId); return {inventory:v,item:v}; }
+  if(path==='/api/inventory/batch'){
+    post();
+    const start=str(b.serialNumber,'first serial',3), end=str(b.endSerial,'last serial',3);
+    const size=str(b.size,'size',80);
+    const firstCode=inventoryBarcode(env.SHOP_ID,b.gearType,size,start);
+    if(!firstCode || !inventoryBarcode(env.SHOP_ID,b.gearType,size,end) || Number(end)<Number(start))
+      throw new ApiError('Enter a valid inclusive serial range from 000 to 999.');
+    const item=validateInventory({...b,gearId:firstCode});
+    const year=b.acquisitionYear;
+    if(year!=null && year!=='' && !/^[1-9]\d{3}$/.test(String(year))) throw new ApiError('Enter a four-digit acquisition year.');
+    const serials=Array.from({length:Number(end)-Number(start)+1},(_,i)=>String(Number(start)+i).padStart(3,'0'));
+    try {
+      await statement(env,`INSERT INTO inventory(gear_id,serial_number,gear_type,size,status,notes,acquisition_year,shop_id,updated_at)
+        SELECT ? || value,value,?,?,?,?,?,?,? FROM json_each(?)`,
+        firstCode.slice(0,-3),item.gearType,size,item.status,item.notes,year?Number(year):null,env.SHOP_ID,new Date().toISOString(),JSON.stringify(serials)).run();
+    } catch(error) {
+      if(String(error).includes('UNIQUE constraint failed')) throw new ApiError('A barcode in this range already exists. No items were added.',409);
+      throw error;
+    }
+    return {created:serials.length};
+  }
   if(['/api/inventory/upsert','/api/inventory/create'].includes(path)) { post(); const v=await saveInventory(env,b,path.endsWith('/create')); return {ok:true,...v,item:v,inventory:v}; }
   if(['/api/rentals/ensureOpen','/api/rentals/new'].includes(path)) {
     post(); const passId=str(b.passId,'passId');
