@@ -25,6 +25,7 @@ test('browser checkout, persisted due date, return, inventory/admin, individual 
  await page.getByRole('button',{name:'Inventory & labels',exact:true}).click();
  await page.locator('#inventoryForm [name=gearId]').fill('SKI-TEST-001');await page.locator('#inventoryForm [name=size]').fill('110 cm');await page.getByRole('button',{name:'Create item',exact:true}).click();
  await page.locator('#inventoryRows .item').first().waitFor();
+ await page.locator('#labelMode').selectOption('single');
  await page.getByRole('button',{name:'Print label',exact:true}).click();
  const frame=page.frameLocator('#labelPreview');await frame.locator('svg').waitFor();assert.equal(await frame.locator('.sheet').count(),1);assert.equal(await frame.locator('.label strong').textContent(),'SKI-TEST-001');
  await frame.getByRole('button',{name:'Close preview'}).click();
