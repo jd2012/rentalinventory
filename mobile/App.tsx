@@ -1,3 +1,4 @@
+import {MotionProvider, Pressable, ScreenTransition} from './src/components/Motion';
 import appConfig from './app.json';
 import { control, palette } from './src/theme';
 import { useState, useEffect } from 'react';
@@ -7,7 +8,7 @@ import {
   Linking,
   Modal,
   Platform,
-  Pressable,
+
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -52,6 +53,10 @@ function formatDate(value: Date) {
 }
 
 export default function App() {
+  return <MotionProvider><RentalApp /></MotionProvider>;
+}
+
+function RentalApp() {
   const [screen, setScreen] = useState<Screen>('resort');
   const [locations, setLocations] = useState<Locations | null>(null);
   const [locationError, setLocationError] = useState('');
@@ -108,7 +113,7 @@ export default function App() {
   }
 
   async function login() {
-    if (!pin.trim()) return;
+    if (busy || !/^\d{4}$/.test(pin)) return;
     try {
       setBusy(true);
       await verifyPin(pin.trim());
@@ -286,365 +291,363 @@ export default function App() {
     } finally { setBusy(false); }
   }
 
-  if (screen === 'newRental' || screen === 'pendingRentals') {
-    return <PendingWorkflow initial={screen === 'newRental' ? 'new' : 'list'}
-      defaultDue={stats?.nextDueDate || formatDate(tomorrow())}
-      onChange={() => {void refreshStats();}} onBack={() => setScreen('home')}
-      onPassCheckout={() => start('checkout')} />;
-  }
+  return <ScreenTransition route={screen}>{renderScreen()}</ScreenTransition>;
 
-  if (screen === 'inventorySearch') {
-    return <InventorySearch onScan={() => start('inventory')} onBack={() => setScreen('home')} />;
-  }
+  function renderScreen() {
+    if (screen === 'newRental' || screen === 'pendingRentals') {
+      return <PendingWorkflow initial={screen === 'newRental' ? 'new' : 'list'}
+        defaultDue={stats?.nextDueDate || formatDate(tomorrow())}
+        onChange={() => {void refreshStats();}} onBack={() => setScreen('home')}
+        onPassCheckout={() => start('checkout')} />;
+    }
 
-  if (screen === 'scanPass') {
-    return (
-      <BarcodeScanner
-        title="Scan guest pass"
-        onCancel={() => setScreen('home')}
-        onScan={onPassScanned}
-        singleShot
-      />
-    );
-  }
+    if (screen === 'inventorySearch') {
+      return <InventorySearch onScan={() => start('inventory')} onBack={() => setScreen('home')} />;
+    }
 
-  if (screen === 'confirmPass' && pendingPass) {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <View style={[styles.page, styles.centerPage]}>
+    if (screen === 'scanPass') {
+      return (
+        <BarcodeScanner
+          title="Scan guest pass"
+          onCancel={() => setScreen('home')}
+          onScan={onPassScanned}
+          singleShot
+        />
+      );
+    }
 
-          <Text style={styles.heading}>{pendingPass}</Text>
-          <Text style={styles.subtitle}>Use this guest pass for the rental?</Text>
+    if (screen === 'confirmPass' && pendingPass) {
+      return (
+        <SafeAreaView style={styles.safe}>
+          <View style={[styles.page, styles.centerPage]}>
 
-          <PrimaryButton label="Confirm pass" onPress={confirmPass} />
-          <SecondaryButton label="Scan again" onPress={() => { setPendingPass(null); setScreen('scanPass'); }} />
-          <SecondaryButton label="Cancel" onPress={() => { setPendingPass(null); setScreen('home'); }} />
-        </View>
-      </SafeAreaView>
-    );
-  }
+            <Text style={styles.heading}>{pendingPass}</Text>
+            <Text style={styles.subtitle}>Use this guest pass for the rental?</Text>
 
-  if (screen === 'openingRental') {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <View style={[styles.page, styles.centerPage]}>
-
-          <Text style={styles.heading}>{passId}</Text>
-          <Text style={styles.subtitle}>Opening rental…</Text>
-          <Text style={styles.note}>Connecting to the rental system. If this fails, you’ll get an error instead of being left on the camera screen.</Text>
-          <SecondaryButton label="Cancel" onPress={() => setScreen('home')} />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (screen === 'scanGear') {
-    return (
-      <BarcodeScanner
-        title={mode === 'checkout' ? 'Scan rental equipment' : mode === 'return' ? 'Scan equipment or guest pass' : 'Scan equipment'}
-        onCancel={() => setScreen('home')}
-        onScan={onGearScanned}
-        onSearch={mode === 'inventory' ? () => setScreen('inventorySearch') : undefined}
-      />
-    );
-  }
-
-  if (screen === 'confirmGear' && pendingGear) {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <View style={[styles.page, styles.centerPage]}>
-
-          <Text style={styles.heading}>{pendingGear}</Text>
-          <Text style={styles.subtitle}>Add this piece of equipment to pass {passId}?</Text>
-          <PrimaryButton label={busy ? "Adding…" : "Add equipment"} disabled={busy} onPress={confirmGear} />
-          <SecondaryButton label="Scan again" onPress={() => { setPendingGear(null); setScreen('scanGear'); }} />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (screen === 'gearAdded') {
-    const lastItem = gear[gear.length - 1];
-
-    return (
-      <SafeAreaView style={styles.safe}>
-        <View style={[styles.page, styles.centerPage]}>
-
-          <Text style={styles.heading}>Item confirmed</Text>
-
-          {lastItem ? (
-            <View style={styles.card}>
-              <Text style={styles.cardLabel}>Equipment</Text>
-              <Text style={styles.cardValue}>{lastItem.barcode}</Text>
-              <Text style={styles.muted}>
-                {[lastItem.type, lastItem.size].filter(Boolean).join(' • ') || 'Added to rental'}
-              </Text>
-            </View>
-          ) : null}
-
-          <PrimaryButton label="Scan another piece" onPress={() => setScreen('scanGear')} />
-          <SecondaryButton label="Done" onPress={() => setScreen('rentalReview')} />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (screen === 'rentalReview') {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.page}>
-
-          <Text style={styles.heading}>Review order</Text>
-
-          <Card label="Guest pass" value={passId || '—'} />
-          <Card label="Rental ID" value={rental?.id || '—'} />
-          <View style={styles.dueDateSection}>
-            <Text style={styles.cardLabel}>Due date</Text>
-            <Text style={styles.dateButtonText}>{formatDate(dueDate)}</Text>
-            <Text style={styles.note}>Defaults to tomorrow. Choose a different return date if needed.</Text>
-
-            <View style={styles.pickerCard}>
-              <DateTimePicker
-                value={dueDate}
-                mode="date"
-                minimumDate={new Date()}
-                display={Platform.OS === 'ios' ? 'inline' : 'default'}
-                presentation={Platform.OS === 'android' ? 'dialog' : 'inline'}
-                themeVariant="light"
-                accentColor="#2563eb"
-                onValueChange={(_, selectedDate) => {
-                  selectedDate.setHours(12, 0, 0, 0);
-                  setDueDate(selectedDate);
-                }}
-              />
-            </View>
+            <PrimaryButton label="Confirm pass" onPress={confirmPass} />
+            <SecondaryButton label="Scan again" onPress={() => { setPendingPass(null); setScreen('scanPass'); }} />
+            <SecondaryButton label="Cancel" onPress={() => { setPendingPass(null); setScreen('home'); }} />
           </View>
+        </SafeAreaView>
+      );
+    }
 
-          <Card label="Items scanned" value={String(gear.length)} />
+    if (screen === 'openingRental') {
+      return (
+        <SafeAreaView style={styles.safe}>
+          <View style={[styles.page, styles.centerPage]}>
 
-          <Text style={styles.section}>Equipment</Text>
+            <Text style={styles.heading}>{passId}</Text>
+            <Text style={styles.subtitle}>Opening rental…</Text>
+            <Text style={styles.note}>Connecting to the rental system. If this fails, you’ll get an error instead of being left on the camera screen.</Text>
+            <SecondaryButton label="Cancel" onPress={() => setScreen('home')} />
+          </View>
+        </SafeAreaView>
+      );
+    }
 
-          {gear.length === 0 ? (
-            <View style={styles.itemRow}>
-              <Text style={styles.itemBarcode}>No equipment scanned</Text>
-            </View>
-          ) : (
-            gear.map((item, index) => (
-              <View key={`${item.barcode}-${index}`} style={styles.itemRow}>
-                <Text style={styles.itemBarcode}>{item.barcode}</Text>
+    if (screen === 'scanGear') {
+      return (
+        <BarcodeScanner
+          title={mode === 'checkout' ? 'Scan rental equipment' : mode === 'return' ? 'Scan equipment or guest pass' : 'Scan equipment'}
+          onCancel={() => setScreen('home')}
+          onScan={onGearScanned}
+          onSearch={mode === 'inventory' ? () => setScreen('inventorySearch') : undefined}
+        />
+      );
+    }
+
+    if (screen === 'confirmGear' && pendingGear) {
+      return (
+        <SafeAreaView style={styles.safe}>
+          <View style={[styles.page, styles.centerPage]}>
+
+            <Text style={styles.heading}>{pendingGear}</Text>
+            <Text style={styles.subtitle}>Add this piece of equipment to pass {passId}?</Text>
+            <PrimaryButton label={busy ? "Adding…" : "Add equipment"} disabled={busy} onPress={confirmGear} />
+            <SecondaryButton label="Scan again" onPress={() => { setPendingGear(null); setScreen('scanGear'); }} />
+          </View>
+        </SafeAreaView>
+      );
+    }
+
+    if (screen === 'gearAdded') {
+      const lastItem = gear[gear.length - 1];
+
+      return (
+        <SafeAreaView style={styles.safe}>
+          <View style={[styles.page, styles.centerPage]}>
+
+            <Text style={styles.heading}>Item confirmed</Text>
+
+            {lastItem ? (
+              <View style={styles.card}>
+                <Text style={styles.cardLabel}>Equipment</Text>
+                <Text style={styles.cardValue}>{lastItem.barcode}</Text>
                 <Text style={styles.muted}>
-                  {[item.type, item.size, item.status].filter(Boolean).join(' • ') || 'Equipment'}
+                  {[lastItem.type, lastItem.size].filter(Boolean).join(' • ') || 'Added to rental'}
                 </Text>
               </View>
-            ))
-          )}
+            ) : null}
 
-          <PrimaryButton
-            label={busy ? 'Saving…' : 'Finish rental'}
-            disabled={busy || gear.length === 0}
-            onPress={finishOrder}
-          />
-          <SecondaryButton label="Add more equipment" onPress={() => setScreen('scanGear')} />
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
-  if (screen === 'returnResult') {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.page}>
-          {returnError ? (
-            <>
-
-              <Text style={styles.heading}>Could not find rental</Text>
-              <View style={styles.errorCard}>
-                <Text style={styles.errorText}>{returnError}</Text>
-              </View>
-              <PrimaryButton
-                label="Scan again"
-                onPress={() => {
-                  setReturnError(null);
-                  setReturnItem(null);
-                  setScreen('scanGear');
-                }}
-              />
-              <SecondaryButton label="Home" onPress={() => setScreen('home')} />
-            </>
-          ) : (
-            <>
-
-              <Text style={styles.heading}>Equipment returned</Text>
-
-              {returnItem ? (
-                <>
-                  <Card label="Equipment" value={returnItem.barcode} />
-                  {returnItem.type ? <Card label="Type" value={returnItem.type} /> : null}
-                  {returnItem.size ? <Card label="Size" value={returnItem.size} /> : null}
-                  {returnItem.passId ? <Card label="Guest pass" value={returnItem.passId} /> : null}
-                  <Card label="Status" value="RETURNED" />
-                </>
-              ) : null}
-
-              <PrimaryButton
-                label="Scan another return"
-                onPress={() => {
-                  setReturnItem(null);
-                  setReturnError(null);
-                  setScreen('scanGear');
-                }}
-              />
-              <SecondaryButton label="Done" onPress={() => setScreen('home')} />
-            </>
-          )}
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
-  if (screen === 'returnPass') {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.page}>
-          <Text style={styles.heading}>Return guest rental</Text>
-          <Card label="Guest pass" value={passId} />
-          <Text style={styles.section}>{returnPassItems.filter(item => item.status === 'OUT').length} items currently out</Text>
-          <Text style={styles.note}>Select the equipment being returned.</Text>
-          {returnPassItems.map((item) => {
-            const returned = item.status === 'RETURNED';
-            const selected = selectedReturnIds.includes(item.id);
-            return (
-              <Pressable key={item.id} accessibilityRole="checkbox" accessibilityState={{ checked: selected, disabled: returned || busy }} disabled={returned || busy}
-                onPress={() => setSelectedReturnIds(current => current.includes(item.id) ? current.filter(id => id !== item.id) : [...current, item.id])}
-                style={[styles.itemRow, selected && { borderColor: '#2563eb', borderWidth: 2 }, returned && { backgroundColor: '#e5e7eb', opacity: 0.6 }]}>
-                <Text style={styles.itemBarcode}>{returned ? 'Returned · ' : selected ? '☑ ' : '☐ '}{item.gearId}</Text>
-                <Text style={styles.muted}>{[item.gearType, item.size].filter(Boolean).join(' • ')}</Text>
-                {returned && <Text style={styles.note}>Returned{item.returnTime ? ` · ${new Date(item.returnTime).toLocaleString()}` : ''}</Text>}
-              </Pressable>
-            );
-          })}
-          {!busy && <SecondaryButton label="Select all outstanding" onPress={() => setSelectedReturnIds(returnPassItems.filter(item => item.status === 'OUT').map(item => item.id))} />}
-          {!busy && selectedReturnIds.length > 0 && <SecondaryButton label="Clear selection" onPress={() => setSelectedReturnIds([])} />}
-          <PrimaryButton label={busy ? 'Returning…' : `Return selected (${selectedReturnIds.length})`} onPress={returnSelected} disabled={busy || !selectedReturnIds.length} />
-          <SecondaryButton label="Cancel" onPress={() => setScreen('home')} />
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
-  if (screen === 'inventoryResult' && inventoryItem) {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.page}>
-          <Text style={styles.heading}>Inventory item</Text>
-          <Card label="Barcode" value={inventoryItem.barcode} />
-          <Card label="Type" value={inventoryItem.type ?? '—'} />
-          <Card label="Size" value={inventoryItem.size ?? '—'} />
-          <Card label="Status" value={inventoryItem.status ?? '—'} />
-          {inventoryItem.passId && <Card label="Checked out to pass" value={inventoryItem.passId} />}
-          {inventoryItem.dueDate && <Card label={inventoryItem.overdue ? 'Overdue since' : 'Due date'} value={inventoryItem.dueDate} />}
-          {inventoryItem.endOfLifeDate && <Card label="End of life" value={inventoryItem.endOfLifeDate} />}
-          <PrimaryButton label="Scan another" onPress={() => { setInventoryItem(null); setScreen('scanGear'); }} />
-          <SecondaryButton label="Home" onPress={() => setScreen('home')} />
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
-  if (screen === 'resort' || screen === 'shop') {
-    return <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={styles.page}>
-      <Text accessibilityRole="header" style={styles.heading}>{screen==='resort'?'Select a resort':'Select a shop'}</Text>
-      {locationError ? <><Text style={styles.note}>{locationError}</Text><SecondaryButton label="Try again" onPress={loadLocations}/></> : !locations ? <Text>Loading locations…</Text> : null}
-      {screen==='resort' ? locations?.resorts.map(r=><PrimaryButton key={r.id} label={r.name} onPress={()=>{setResortId(r.id);setScreen('shop');}}/>) : <>
-        <Text style={styles.subtitle}>{locations?.resorts.find(r=>r.id===resortId)?.name}</Text>
-        {locations?.shops.filter(s=>s.resortId===resortId).map(s=><PrimaryButton key={s.id} label={s.name} onPress={()=>{setShopId(s.id);setShopName(s.name);void AsyncStorage.setItem('selectedShopId',s.id);setScreen('login');}}/>)}
-        <SecondaryButton label="Back to resorts" onPress={()=>setScreen('resort')}/>
-      </>}
-      <AppLinks />
-    </ScrollView></SafeAreaView>;
-  }
-  if (screen === 'login') {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-          <View style={styles.homeHeader}>
-            <View style={styles.homeIdentity}>
-              <Text accessibilityRole="header" style={styles.logo}>Rental Inventory</Text>
-              <Text style={styles.subtitle}>{shopName}</Text>
-            </View>
-            <AppMenu onChangeShop={changeShop} disabled={busy} />
+            <PrimaryButton label="Scan another piece" onPress={() => setScreen('scanGear')} />
+            <SecondaryButton label="Done" onPress={() => setScreen('rentalReview')} />
           </View>
-          <Text style={styles.subtitle}>Enter the shop PIN to connect this device to the rental system.</Text>
-          <TextInput
-            value={pin}
-            onChangeText={setPin}
-            secureTextEntry
-            keyboardType="number-pad"
-            accessibilityLabel="Shop PIN"
-            placeholder="Shop PIN"
-            style={styles.input}
-            autoFocus
-            onSubmitEditing={login}
-          />
-          <PrimaryButton label={busy ? 'Connecting…' : 'Connect'} onPress={login} disabled={busy || !pin.trim()} />
-          <AppLinks />
-        </ScrollView>
-      </SafeAreaView>
+        </SafeAreaView>
+      );
+    }
+
+    if (screen === 'rentalReview') {
+      return (
+        <SafeAreaView style={styles.safe}>
+          <ScrollView contentContainerStyle={styles.page}>
+
+            <Text style={styles.heading}>Review order</Text>
+
+            <Card label="Guest pass" value={passId || '—'} />
+            <Card label="Rental ID" value={rental?.id || '—'} />
+            <View style={styles.dueDateSection}>
+              <Text style={styles.cardLabel}>Due date</Text>
+              <RentalDatePicker value={formatDate(dueDate)} minimumDate={new Date()}
+                onChange={value => setDueDate(new Date(value + 'T12:00:00'))} />
+
+            </View>
+
+            <Card label="Items scanned" value={String(gear.length)} />
+
+            <Text style={styles.section}>Equipment</Text>
+
+            {gear.length === 0 ? (
+              <View style={styles.itemRow}>
+                <Text style={styles.itemBarcode}>No equipment scanned</Text>
+              </View>
+            ) : (
+              gear.map((item, index) => (
+                <View key={`${item.barcode}-${index}`} style={styles.itemRow}>
+                  <Text style={styles.itemBarcode}>{item.barcode}</Text>
+                  <Text style={styles.muted}>
+                    {[item.type, item.size, item.status].filter(Boolean).join(' • ') || 'Equipment'}
+                  </Text>
+                </View>
+              ))
+            )}
+
+            <PrimaryButton
+              label={busy ? 'Saving…' : 'Finish rental'}
+              disabled={busy || gear.length === 0}
+              onPress={finishOrder}
+            />
+            <SecondaryButton label="Add more equipment" onPress={() => setScreen('scanGear')} />
+          </ScrollView>
+        </SafeAreaView>
+      );
+    }
+
+    if (screen === 'returnResult') {
+      return (
+        <SafeAreaView style={styles.safe}>
+          <ScrollView contentContainerStyle={styles.page}>
+            {returnError ? (
+              <>
+
+                <Text style={styles.heading}>Could not find rental</Text>
+                <View style={styles.errorCard}>
+                  <Text style={styles.errorText}>{returnError}</Text>
+                </View>
+                <PrimaryButton
+                  label="Scan again"
+                  onPress={() => {
+                    setReturnError(null);
+                    setReturnItem(null);
+                    setScreen('scanGear');
+                  }}
+                />
+                <SecondaryButton label="Home" onPress={() => setScreen('home')} />
+              </>
+            ) : (
+              <>
+
+                <Text style={styles.heading}>Equipment returned</Text>
+
+                {returnItem ? (
+                  <>
+                    <Card label="Equipment" value={returnItem.barcode} />
+                    {returnItem.type ? <Card label="Type" value={returnItem.type} /> : null}
+                    {returnItem.size ? <Card label="Size" value={returnItem.size} /> : null}
+                    {returnItem.passId ? <Card label="Guest pass" value={returnItem.passId} /> : null}
+                    <Card label="Status" value="RETURNED" />
+                  </>
+                ) : null}
+
+                <PrimaryButton
+                  label="Scan another return"
+                  onPress={() => {
+                    setReturnItem(null);
+                    setReturnError(null);
+                    setScreen('scanGear');
+                  }}
+                />
+                <SecondaryButton label="Done" onPress={() => setScreen('home')} />
+              </>
+            )}
+          </ScrollView>
+        </SafeAreaView>
+      );
+    }
+
+    if (screen === 'returnPass') {
+      return (
+        <SafeAreaView style={styles.safe}>
+          <ScrollView contentContainerStyle={styles.page}>
+            <Text style={styles.heading}>Return guest rental</Text>
+            <Card label="Guest pass" value={passId} />
+            <Text style={styles.section}>{returnPassItems.filter(item => item.status === 'OUT').length} items currently out</Text>
+            <Text style={styles.note}>Select the equipment being returned.</Text>
+            {returnPassItems.map((item) => {
+              const returned = item.status === 'RETURNED';
+              const selected = selectedReturnIds.includes(item.id);
+              return (
+                <Pressable key={item.id} accessibilityRole="checkbox" accessibilityState={{ checked: selected, disabled: returned || busy }} disabled={returned || busy}
+                  onPress={() => setSelectedReturnIds(current => current.includes(item.id) ? current.filter(id => id !== item.id) : [...current, item.id])}
+                  style={[styles.itemRow, selected && { borderColor: '#2563eb', borderWidth: 2 }, returned && { backgroundColor: '#e5e7eb', opacity: 0.6 }]}>
+                  <Text style={styles.itemBarcode}>{returned ? 'Returned · ' : selected ? '☑ ' : '☐ '}{item.gearId}</Text>
+                  <Text style={styles.muted}>{[item.gearType, item.size].filter(Boolean).join(' • ')}</Text>
+                  {returned && <Text style={styles.note}>Returned{item.returnTime ? ` · ${new Date(item.returnTime).toLocaleString()}` : ''}</Text>}
+                </Pressable>
+              );
+            })}
+            {!busy && <SecondaryButton label="Select all outstanding" onPress={() => setSelectedReturnIds(returnPassItems.filter(item => item.status === 'OUT').map(item => item.id))} />}
+            {!busy && selectedReturnIds.length > 0 && <SecondaryButton label="Clear selection" onPress={() => setSelectedReturnIds([])} />}
+            <PrimaryButton label={busy ? 'Returning…' : `Return selected (${selectedReturnIds.length})`} onPress={returnSelected} disabled={busy || !selectedReturnIds.length} />
+            <SecondaryButton label="Cancel" onPress={() => setScreen('home')} />
+          </ScrollView>
+        </SafeAreaView>
+      );
+    }
+
+    if (screen === 'inventoryResult' && inventoryItem) {
+      return (
+        <SafeAreaView style={styles.safe}>
+          <ScrollView contentContainerStyle={styles.page}>
+            <Text style={styles.heading}>Inventory item</Text>
+            <Card label="Barcode" value={inventoryItem.barcode} />
+            <Card label="Type" value={inventoryItem.type ?? '—'} />
+            <Card label="Size" value={inventoryItem.size ?? '—'} />
+            <Card label="Status" value={inventoryItem.status ?? '—'} />
+            {inventoryItem.passId && <Card label="Checked out to pass" value={inventoryItem.passId} />}
+            {inventoryItem.dueDate && <Card label={inventoryItem.overdue ? 'Overdue since' : 'Due date'} value={inventoryItem.dueDate} />}
+            {inventoryItem.endOfLifeDate && <Card label="End of life" value={inventoryItem.endOfLifeDate} />}
+            <PrimaryButton label="Scan another" onPress={() => { setInventoryItem(null); setScreen('scanGear'); }} />
+            <SecondaryButton label="Home" onPress={() => setScreen('home')} />
+          </ScrollView>
+        </SafeAreaView>
+      );
+    }
+
+    if (screen === 'resort' || screen === 'shop') {
+      return <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={styles.page}>
+        <Text accessibilityRole="header" style={styles.heading}>{screen==='resort'?'Select a resort':'Select a shop'}</Text>
+        {locationError ? <><Text style={styles.note}>{locationError}</Text><SecondaryButton label="Try again" onPress={loadLocations}/></> : !locations ? <Text>Loading locations…</Text> : null}
+        {screen==='resort' ? locations?.resorts.map(r=><PrimaryButton key={r.id} label={r.name} onPress={()=>{setResortId(r.id);setScreen('shop');}}/>) : <>
+          <Text style={styles.subtitle}>{locations?.resorts.find(r=>r.id===resortId)?.name}</Text>
+          {locations?.shops.filter(s=>s.resortId===resortId).map(s=><PrimaryButton key={s.id} label={s.name} onPress={()=>{setShopId(s.id);setShopName(s.name);void AsyncStorage.setItem('selectedShopId',s.id);setScreen('login');}}/>)}
+          <SecondaryButton label="Back to resorts" onPress={()=>setScreen('resort')}/>
+        </>}
+        <AppLinks />
+      </ScrollView></SafeAreaView>;
+    }
+    if (screen === 'login') {
+      return (
+        <SafeAreaView style={styles.safe}>
+          <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+            <View style={styles.homeHeader}>
+              <View style={styles.homeIdentity}>
+                <Text accessibilityRole="header" style={styles.logo}>Rental Inventory</Text>
+                <Text style={styles.subtitle}>{shopName}</Text>
+              </View>
+              <AppMenu onChangeShop={changeShop} disabled={busy} />
+            </View>
+            <Text style={styles.subtitle}>Enter shop PIN</Text>
+            <PinEntry value={pin} onChange={setPin} onSubmit={login} />
+            <PrimaryButton label={busy ? 'Unlocking…' : 'Unlock'} onPress={login} disabled={busy || pin.length !== 4} />
+            <AppLinks />
+          </ScrollView>
+        </SafeAreaView>
+      );
+    }
+
+    function lockApp() {
+      setAuthToken('');
+      setPin('');
+      setStats(null);
+      setRental(null);
+      setGear([]);
+      setPassId('');
+      setReturnPassItems([]);
+      setSelectedReturnIds([]);
+      setReturnItem(null);
+      setReturnError(null);
+      setInventoryItem(null);
+      setPendingPass(null);
+      setPendingGear(null);
+      setScanStatus(null);
+      setScreen('login');
+    }
+
+    async function changeShop() {
+      setShopId('');
+      setAuthToken('');
+      setResortId('');
+      setShopName('');
+      setPin('');
+      setStats(null);
+      setRental(null);
+      setGear([]);
+      setPassId('');
+      setReturnPassItems([]);
+      setSelectedReturnIds([]);
+      setInventoryItem(null);
+      setScreen('resort');
+      try {
+        await AsyncStorage.removeItem('selectedShopId');
+      } catch {
+        // Staff can select another shop even if device storage is unavailable.
+      }
+    }
+
+    return (
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <RentalHome
+          shopName={shopName}
+          onChangeShop={changeShop}
+          onLock={lockApp}
+          onNew={() => setScreen('newRental')}
+          onOpen={() => setScreen('pendingRentals')}
+          onReturn={() => start('return')}
+          onScan={() => start('inventory')}
+        />
+      </SafeAreaProvider>
     );
   }
+}
 
-  function lockApp() {
-    setAuthToken('');
-    setPin('');
-    setStats(null);
-    setRental(null);
-    setGear([]);
-    setPassId('');
-    setReturnPassItems([]);
-    setSelectedReturnIds([]);
-    setReturnItem(null);
-    setReturnError(null);
-    setInventoryItem(null);
-    setPendingPass(null);
-    setPendingGear(null);
-    setScanStatus(null);
-    setScreen('login');
-  }
-
-  async function changeShop() {
-    setShopId('');
-    setAuthToken('');
-    setResortId('');
-    setShopName('');
-    setPin('');
-    setStats(null);
-    setRental(null);
-    setGear([]);
-    setPassId('');
-    setReturnPassItems([]);
-    setSelectedReturnIds([]);
-    setInventoryItem(null);
-    setScreen('resort');
-    try {
-      await AsyncStorage.removeItem('selectedShopId');
-    } catch {
-      // Staff can select another shop even if device storage is unavailable.
-    }
-  }
-
-  return (
-    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <RentalHome
-        shopName={shopName}
-        onChangeShop={changeShop}
-        onLock={lockApp}
-        onNew={() => setScreen('newRental')}
-        onOpen={() => setScreen('pendingRentals')}
-        onReturn={() => start('return')}
-        onScan={() => start('inventory')}
-      />
-    </SafeAreaProvider>
-  );
+function PinEntry({value, onChange, onSubmit}: {value:string; onChange:(pin:string)=>void; onSubmit:()=>void}) {
+  const [focused, setFocused] = useState(false);
+  const [cursor, setCursor] = useState(0);
+  return <View style={{flexDirection:'row', gap:8, width:'100%', maxWidth:320}}>
+    {[0,1,2,3].map(index => <View key={index} accessible={false} accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants" style={{flex:1, height:60, justifyContent:'center', alignItems:'center',
+        borderRadius:control.radius, borderWidth:focused && index === cursor ? 3 : 1,
+        borderColor:focused && index === cursor ? palette.focus : palette.border}}>
+      <Text style={styles.subtitle}>{index < value.length ? '●' : ''}</Text>
+    </View>)}
+    <TextInput style={[StyleSheet.absoluteFill, {opacity:0.02, color:'transparent'}]} value={value}
+      onChangeText={text => onChange(text.replace(/[^0-9]/g,''))} secureTextEntry maxLength={4}
+      caretHidden keyboardType="number-pad" accessibilityLabel="Four-digit shop PIN" autoFocus
+      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+      onSelectionChange={event => setCursor(Math.min(3,event.nativeEvent.selection.start))}
+      onSubmitEditing={onSubmit}/>
+  </View>;
 }
 
 type HomeIcon = 'new' | 'open' | 'return' | 'scan';
@@ -786,7 +789,7 @@ function PendingWorkflow({initial, defaultDue, onChange, onBack, onPassCheckout}
       }} />;
   }
 
-  return <SafeAreaView style={styles.safe}>
+  return <SafeAreaView style={styles.safe}><ScreenTransition route={page}>
     <ScrollView contentContainerStyle={styles.checkoutPage} keyboardShouldPersistTaps="handled">
       <Text style={styles.checkoutHeading} accessibilityRole="header">{{
         new:'New rental',list:'Pending rentals',equipment:'Equipment assignment',review:'Review checkout',
@@ -801,7 +804,7 @@ function PendingWorkflow({initial, defaultDue, onChange, onBack, onPassCheckout}
             <RentalField label="Guest name" value={name} onChangeText={setName} maxLength={120} />
           </View>
           <View style={alignFields && styles.checkoutFieldGrow}>
-            <RentalField label="Due back (YYYY-MM-DD)" value={due} onChangeText={setDue} maxLength={10} />
+            <RentalDatePicker value={due} onChange={setDue} />
           </View>
         </View>
         <Text style={styles.note}>Guest details become part of the rental record.</Text>
@@ -850,13 +853,31 @@ function PendingWorkflow({initial, defaultDue, onChange, onBack, onPassCheckout}
       {page === 'review' && draft && <>
         <Text style={styles.subtitle}>{draft.guestName} · {draft.gear.length} {draft.gear.length === 1 ? 'item' : 'items'}</Text>
         {draft.gear.map(item => <Text key={item} style={styles.subtitle}>{item}</Text>)}
-        <RentalField label="Due back (YYYY-MM-DD)" value={due} onChangeText={setDue} maxLength={10} />
+        <RentalDatePicker value={due} onChange={setDue} />
         <PrimaryButton label="Finish rental" disabled={busy || !due} onPress={() => void run(() => complete('finish'))} />
         <SecondaryButton label="Back to equipment" onPress={() => {if (!busy) setPage('equipment');}} />
       </>}
       <SecondaryButton label="Back to dashboard" onPress={() => {if (!busy) onBack();}} />
     </ScrollView>
-  </SafeAreaView>;
+  </ScreenTransition></SafeAreaView>;
+}
+
+function RentalDatePicker({value, minimumDate, onChange}: {
+  value: string;
+  minimumDate?: Date;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return <View>
+    <SecondaryButton label={`Due back · ${value || 'Choose date'}`} onPress={() => setOpen(!open)} />
+    {open && <DateTimePicker mode="date" value={value ? new Date(value + 'T12:00:00') : tomorrow()}
+      minimumDate={minimumDate} display={Platform.OS === 'ios' ? 'inline' : 'default'}
+      presentation={Platform.OS === 'android' ? 'dialog' : 'inline'} accentColor={palette.primary}
+      onDismiss={() => setOpen(false)} onValueChange={(_, selected) => {
+        onChange(formatDate(selected));
+        setOpen(false);
+      }} />}
+  </View>;
 }
 
 function RentalField({label, ...input}: {label: string} & React.ComponentProps<typeof TextInput>) {
@@ -926,7 +947,7 @@ function AppMenu({ onChangeShop, onLock, disabled }: {
       </View>
     </Pressable>
     <Modal transparent visible={page !== 'closed'} onRequestClose={close}>
-      <View style={styles.menuOverlay}>
+      <View style={styles.menuOverlay}><ScreenTransition route={page} menu>
         <ScrollView style={styles.menuCard} contentContainerStyle={styles.menuContent} bounces={false}
           accessibilityViewIsModal>
           <Text accessibilityRole="header" style={styles.checkoutSectionTitle}>
@@ -945,7 +966,7 @@ function AppMenu({ onChangeShop, onLock, disabled }: {
           </>}
           <SecondaryButton label="Close" onPress={close} />
         </ScrollView>
-      </View>
+      </ScreenTransition></View>
     </Modal>
   </>;
 }
@@ -984,8 +1005,8 @@ const styles = StyleSheet.create({
   menuTrigger: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: control.radius, backgroundColor: palette.surface },
   menuIcon: { width: 19, gap: 4 },
   menuLine: { height: 2, backgroundColor: palette.text },
-  menuOverlay: { flex: 1, backgroundColor: '#162829bf', justifyContent: 'center', padding: 24 },
-  menuCard: { flexGrow: 0, width: '100%', maxWidth: 440, maxHeight: '85%', alignSelf: 'center', backgroundColor: palette.surface, borderRadius: control.radius },
+  menuOverlay: { flex: 1, backgroundColor: '#162829bf', justifyContent: 'flex-start', paddingHorizontal: 16, paddingTop: 64 },
+  menuCard: { flexGrow: 0, width: '100%', maxWidth: 320, maxHeight: '100%', alignSelf: 'flex-end', backgroundColor: palette.surface, borderRadius: control.radius },
   menuContent: { padding: 16, gap: 12 },
   homeGrid: { flex: 1, gap: 8 },
   homeRow: { flex: 1, flexDirection: 'row', gap: 8 },
