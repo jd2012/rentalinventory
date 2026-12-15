@@ -5,8 +5,9 @@ import { Miniflare } from 'miniflare';
 
 const port = Number(process.env.PREVIEW_PORT || 4191);
 const root = resolve('site');
+try { process.loadEnvFile('.env.rental-preview'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
 const types = {
-  '.css': 'text/css', '.html': 'text/html', '.js': 'application/javascript',
+  '.css': 'text/css', '.html': 'text/html', '.mjs': 'application/javascript', '.js': 'application/javascript',
   '.png': 'image/png', '.svg': 'image/svg+xml',
 };
 const worker = new Miniflare({
@@ -17,7 +18,7 @@ const worker = new Miniflare({
   bindings: {
     MOUNTAIN_VILLAGE_PIN: '1234',
     CANYONS_VILLAGE_PIN: '1234',
-    ADMIN_TOKEN: 'preview-admin',
+    ADMIN_TOKEN: process.env.RENTAL_PREVIEW_ADMIN_KEY || 'preview-admin',
   },
 });
 
@@ -28,6 +29,7 @@ for (const path of [
   'worker/migrations/0003_resorts_shops.sql',
   'worker/migrations/0006_pending_rental_checkout.sql',
   'worker/migrations/0007_remove_guest_age.sql',
+  'worker/migrations/0008_inventory_acquisition.sql',
 ]) {
   const sql = (await readFile(path, 'utf8')).replace(/--[^\n]*/g, '');
   for (const statement of sql.match(/\s*(?:CREATE TRIGGER[\s\S]*?\nEND;|[^;]+;)/g) || []) {

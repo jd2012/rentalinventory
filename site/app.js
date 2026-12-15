@@ -1,3 +1,4 @@
+import {inventoryBarcode} from './inventory-barcode.mjs';
 
 /* Kids Rental Tracker — Multi-device Website (Static UI + Backend API)
    - Frontend: plain HTML/CSS/JS
@@ -154,6 +155,7 @@ function api(path, body){
   }
 
   function setTab(name){
+    const previousTab = document.querySelector(".tab.active")?.getBoundingClientRect();
     var btns = document.querySelectorAll(".tab");
     for(var i=0;i<btns.length;i++){
       btns[i].classList.remove("active");
@@ -162,6 +164,14 @@ function api(path, body){
         btns[i].classList.add("active");
         btns[i].setAttribute("aria-current","page");
       }
+    }
+    const currentTab = document.querySelector(".tab.active");
+    if (previousTab?.width && currentTab?.offsetWidth && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const next = currentTab.getBoundingClientRect();
+      currentTab.animate([
+        {transform: `translate(${previousTab.x-next.x}px,${previousTab.bottom-next.bottom}px) scaleX(${previousTab.width/next.width})`},
+        {transform: 'none'}
+      ], {pseudoElement:'::after', duration:180, easing:'ease-out'});
     }
     var panels = document.querySelectorAll(".panel");
     for(var j=0;j<panels.length;j++) panels[j].classList.remove("active");
@@ -494,7 +504,7 @@ function showPinModal() {
     function attempt(){
       hideError();
       var pin = (input.value || "").trim();
-      if(!pin){ showError("Enter a PIN."); return; }
+      if(!/^\d{4}$/.test(pin)){ showError("Enter all four digits."); input.focus(); return; }
       setToken(pin);
       setStatus("Verifying PIN…");
       api("/api/health").then(function(){
@@ -514,7 +524,18 @@ function showPinModal() {
       if(e.key === "Enter"){ e.preventDefault(); attempt(); }
     };
 
+    function paintPin() {
+      input.value = input.value.replace(/[^0-9]/g, '');
+      const cursor = Math.min(input.selectionStart ?? input.value.length, 3);
+      m.querySelectorAll('.pin-boxes span').forEach((box, index) => {
+        box.textContent = index < input.value.length ? '●' : '';
+        box.classList.toggle('cursor', index === cursor);
+      });
+    }
+    input.oninput = paintPin;
+    input.onselectionchange = paintPin;
     input.value = "";
+    paintPin();
     hideError();
     m.classList.add("show");
     document.querySelectorAll("body > header, body > nav, body > main, body > footer").forEach(element => element.inert = true);
@@ -561,11 +582,75 @@ async function selectLocation(){
     document.querySelectorAll('body > header, body > nav, body > main').forEach(e=>e.inert=true);resorts();
   });
 }
+function animateScreens() {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    function enter(element, from, duration = 150) {
+      if (reduced.matches || !element.animate) return;
+      element.animate([{opacity: 0, transform: from}, {opacity: 1, transform: 'none'}],
+        {duration, easing: 'ease-out'});
+    }
+    function press(event) {
+      const control = event.target.closest?.('button, a[href], input[type="checkbox"], [role="button"]');
+      if (!control || control.matches(':disabled') || reduced.matches || !control.animate) return;
+      control.animate([{scale:'1'}, {scale:'.96'}, {scale:'1'}], {duration:145, easing:'ease-out'});
+    }
+    document.addEventListener('pointerdown', press, true);
+    document.addEventListener('click', event => { if (event.detail === 0) press(event); }, true);
+    const choices = $('locationChoices');
+    new MutationObserver(() => enter(choices, 'translateY(4px)')).observe(choices, {childList:true});
+    function reveal(element) {
+      if (!element.matches('.panel.active, .modal.show, dialog[open]')) return;
+      const target = element.querySelector('.modal-card') || element;
+      if (element.id === 'locationModal' || element.id === 'appMenuDialog') {
+        const trigger = $('appMenu').getBoundingClientRect();
+        const box = target.getBoundingClientRect();
+        enter(target, `translate(${trigger.right - box.right}px, ${trigger.top - box.top}px) scale(.25)`, 200);
+      } else {
+        enter(target, 'translateY(5px)');
+      }
+    }
+    for (const element of document.querySelectorAll('.panel, .modal, .app-dialog')) {
+      new MutationObserver(() => reveal(element)).observe(element, {attributes:true, attributeFilter:['class','open']});
+    }
+    reveal($('locationModal'));
+}
 function init(){
+    animateScreens();
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      function outsideDialog(event) {
+        const dialog=event.target;
+        if (!(dialog instanceof HTMLDialogElement) || !dialog.open) return null;
+        const box=dialog.getBoundingClientRect();
+        return event.clientX<box.left || event.clientX>box.right ||
+          event.clientY<box.top || event.clientY>box.bottom ? dialog : null;
+      }
+      let pressedOutside;
+      document.addEventListener('pointerdown',event=>{pressedOutside=outsideDialog(event);});
+      document.addEventListener('click',event=>{
+        const dialog=outsideDialog(event);
+        if(dialog && dialog===pressedOutside && dialog.dispatchEvent(new Event('cancel',{cancelable:true}))) dialog.close();
+        pressedOutside=null;
+      });
+    }
+    for (const gate of [$('locationModal'), $('pinModal')]) {
+      gate.addEventListener('click', event=>{
+        if(event.target!==gate)return;
+        gate.classList.remove('show');
+        $('resumeGate').hidden=false;
+        const resume=$('resumeAccess');
+        resume.textContent=gate.id==='pinModal'?'Enter shop PIN':'Choose resort and shop';
+        resume.focus();
+        resume.onclick=()=>{
+          $('resumeGate').hidden=true;
+          gate.classList.add('show');
+          gate.querySelector('input,button')?.focus();
+        };
+      });
+    }
+    $('modal').onclick=event=>{if(event.target===$('modal'))$('modalNo').click();};
     const appMenu = $('appMenuDialog');
-    const about = $('aboutDialog');
     $('appMenu').onclick = () => appMenu.showModal();
-    $('openAbout').onclick = () => { appMenu.close(); about.showModal(); };
+    $('openAbout').onclick = () => appMenu.close();
     $('lockApp').onclick = () => {
       clearToken();
       sessionStorage.setItem('rental-lock-shop', shopId);
@@ -653,7 +738,7 @@ function init(){
   }
 
 
-  var adminToken = '', adminOffset=0, inventoryOffset=0, inventoryPage=[], selected=new Map(), editing=null;
+  var adminRequest=0, adminToken = '', adminOffset=0, inventoryPage=[], selected=new Map(), editing=null;
   function showError(e){ setStatus(e.message || String(e)); }
   function tomorrowDate(){ var d=new Date(); d.setDate(d.getDate()+1); return localDate(d); }
   function localDate(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -671,7 +756,7 @@ function init(){
   }
   async function adminApi(path,body){
     var res=await fetch((API_BASE || '')+path,{method:body?'POST':'GET',headers:{authorization:'Bearer '+getToken(),'x-admin-token':adminToken,'x-shop-id':shopId,'content-type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)});
-    if(!res.ok){ var err=await res.json(); if(res.status===403){adminToken='';$('adminContent').hidden=true;} throw new Error(err.error || 'Request failed'); }
+    if(!res.ok){ var err=await res.json(); if(res.status===403){$('editDialog').close();adminToken='';$('adminContent').hidden=true;} throw new Error(err.error || 'Request failed'); }
     return res;
   }
   function button(label,fn){ var b=document.createElement('button'); b.type='button'; b.textContent=label; b.onclick=()=>Promise.resolve().then(fn).catch(showError); return b; }
@@ -679,9 +764,16 @@ function init(){
   async function loadInventory(){
     var request=++inventoryRequest,query=$('inventoryQuery').value.trim();
     $('inventoryFeedback').textContent='Searching…';
-    $('inventoryPrev').disabled=true;$('inventoryNext').disabled=true;
-    var r;
-    try { r=await api('/api/inventory/search',{q:query,offset:inventoryOffset,limit:50}); }
+    $('selectPage').disabled=$('printAll').disabled=true;
+    var r={items:[]};
+    try {
+      let batch;
+      do {
+        batch=await api('/api/inventory/search',{q:query,offset:r.items.length,limit:200});
+        if(request!==inventoryRequest)return;
+        r.items.push(...batch.items);
+      } while(batch.hasMore);
+    }
     catch(e){if(request!==inventoryRequest)return;inventoryPage=[];$('inventoryRows').replaceChildren();$('inventoryFeedback').textContent='Search failed: '+(e.message||String(e))+'. Try Search again.';throw e;}
     if(request!==inventoryRequest)return;
     inventoryPage=r.items;
@@ -692,12 +784,27 @@ function init(){
       var row=renderItemRow(i.gearId,[i.gearType,i.size].filter(Boolean).join(' • '),i.checkedOut?'Checked out':i.status==='ACTIVE'?'Available':i.status,i.status==='ACTIVE'&&!i.checkedOut?'good':'warn');
       var check=document.createElement('input'); check.type='checkbox';check.checked=selected.has(i.gearId);check.setAttribute('aria-label','Select '+i.gearId);
       check.onchange=()=>{if(check.checked) selected.set(i.gearId,i); else selected.delete(i.gearId); selectionCount();}; row.prepend(check);
-      row.appendChild(button('Print label',()=>printLabels([i],$('labelMode').value)));
-      row.appendChild(button('Add to sheet',()=>{selected.set(i.gearId,i);check.checked=true;selectionCount();}));
+      row.appendChild(iconButton('Print label','printer',()=>chooseLabels([i])));
+      row.appendChild(iconButton('Add to sheet','sheet',()=>{selected.set(i.gearId,i);check.checked=true;selectionCount();}));
       $('inventoryRows').appendChild(row);
     });
     if(!r.items.length) $('inventoryRows').textContent='No inventory matches.';
-    $('inventoryPrev').disabled=inventoryOffset===0;$('inventoryNext').disabled=!r.hasMore;
+    $('selectPage').disabled=$('printAll').disabled=!r.items.length;
+  }
+  function iconButton(label,icon,action){
+    const control=button(label,action);
+    control.setAttribute('aria-label',label);
+    control.title=label;
+    control.innerHTML='<svg class="ant-icon" aria-hidden="true"><use href="./vendor/ant-icons.svg#'+icon+'"/></svg>';
+    return control;
+  }
+  let labelBatch=[];
+  function chooseLabels(records){
+    if(!records.length) return showError(new Error('Select at least one item.'));
+    if(records.length>3000) return showError(new Error('Print up to 3,000 labels at a time.'));
+    labelBatch=records.slice();
+    $('labelQuantity').textContent=records.length+(records.length===1?' label':' labels');
+    $('labelSettings').showModal();
   }
   function selectionCount(){ $('selectedCount').textContent=selected.size+' selected'; }
   async function printLabels(records,mode){
@@ -707,39 +814,61 @@ function init(){
     window.RentalLabels.preview(Array.from(new Map(records.map(i=>[i.gearId,i])).values()),{mode,copies:1,offset:mode==='single'?0:offset});
   }
   async function loadRecords(){
+    const request=++adminRequest;
     var table=$('adminTable').value;
-    var r=await (await adminApi('/api/admin/records?table='+table+'&offset='+adminOffset)).json();
+    const query=$('adminSearch').value.trim().toLowerCase();
+    const pageStart=adminOffset;
+    const hiddenFields=['rentalId','itemId','gearSize','eolDate','endOfLifeDate'];
+    let r;
+    if (query) {
+      const matches=[];
+      let offset=0, batch;
+      do {
+        batch=await (await adminApi('/api/admin/records?table='+table+'&limit=200&offset='+offset)).json();
+        if(request!==adminRequest || !adminToken)return;
+        matches.push(...batch.records.filter(row=>Object.entries(row).some(([key,value])=>
+          !hiddenFields.includes(key) && value!=null && String(value).toLowerCase().includes(query))));
+        offset+=batch.records.length;
+      } while(batch.hasMore && matches.length<=pageStart+50);
+      r={records:matches.slice(pageStart,pageStart+50),hasMore:matches.length>pageStart+50};
+    } else {
+      r=await (await adminApi('/api/admin/records?table='+table+'&offset='+pageStart)).json();
+    }
+    if(request!==adminRequest || !adminToken)return;
     $('adminRecords').replaceChildren();
-    var cols=r.records.length?Object.keys(r.records[0]).filter(k=>!['rentalId','itemId','gearSize','eolDate'].includes(k)):[];
-    var head=document.createElement('tr'); cols.concat('Actions').forEach(c=>{var th=document.createElement('th');th.textContent=({id:'Record ID',passId:'Guest pass',outTime:'Checked out',closedTime:'Closed',dueDate:'Due date',gearId:'Barcode',gearType:'Type',endOfLifeDate:'End of life',updatedAt:'Updated',returnTime:'Returned',equipmentStatus:'Service status'})[c] || c.charAt(0).toUpperCase()+c.slice(1);head.appendChild(th);});$('adminRecords').appendChild(head);
+    var cols=r.records.length?Object.keys(r.records[0]).filter(k=>!hiddenFields.includes(k)):[];
+    var head=document.createElement('tr'); cols.concat('Actions').forEach(c=>{var th=document.createElement('th');th.textContent=({serialNumber:'Serial number',acquisitionYear:'Acquisition year',shopId:'Shop ID',shopName:'Shop name',id:'Record ID',passId:'Guest pass',outTime:'Checked out',closedTime:'Closed',dueDate:'Due date',gearId:'Barcode',gearType:'Type',updatedAt:'Updated',returnTime:'Returned',equipmentStatus:'Service status'})[c] || c.charAt(0).toUpperCase()+c.slice(1);head.appendChild(th);});$('adminRecords').appendChild(head);
     r.records.forEach(function(row){
       var tr=document.createElement('tr');cols.forEach(c=>{var td=document.createElement('td');td.textContent=row[c]==null?'—':String(row[c]);tr.appendChild(td);});
-      var actions=document.createElement('td');actions.appendChild(button('Edit',()=>editRecord(table,row)));
+      var actions=document.createElement('td');actions.appendChild(iconButton('Edit','edit',()=>editRecord(table,row)));
       if(table==='items'&&row.status==='OUT') actions.appendChild(button('Return item',async()=>{if(await confirmModal('Return item',escapeHtml(row.gearId)+' will be returned.')){await adminApi('/api/admin/returnItem',{id:row.id});await loadRecords();await refreshStats();}}));
       if(table==='rentals'&&row.status==='OUT') actions.appendChild(button('Close empty rental',async()=>{await adminApi('/api/admin/closeRental',{id:row.id});await loadRecords();await refreshStats();}));
-      if(['inventory','items','rentals'].includes(table)) actions.appendChild(button('Delete',async()=>{
+      if(['inventory','items','rentals'].includes(table)) actions.appendChild(iconButton('Delete','delete',async()=>{
         var id=row.gearId&&table==='inventory'?row.gearId:row.id;
         var detail=table==='rentals'?'This also deletes its returned item history.':table==='inventory'?'Existing rental history will be kept.':'This removes this returned item from rental history.';
         if(!await confirmModal('Delete record?',escapeHtml(id)+'<br>'+detail+' This cannot be undone.')) return;
-        await adminApi('/api/admin/delete',{table,id});selected.delete(row.gearId);selectionCount();$('recordEditor').hidden=true;editing=null;adminOffset=0;await loadRecords();await refreshStats();setStatus('Record deleted');
+        await adminApi('/api/admin/delete',{table,id});selected.delete(row.gearId);selectionCount();$('editDialog').close();editing=null;adminOffset=0;await loadRecords();await refreshStats();setStatus('Record deleted');
       }));
       tr.appendChild(actions);$('adminRecords').appendChild(tr);
     });
     $('adminPrev').disabled=adminOffset===0;$('adminNext').disabled=!r.hasMore;$('adminPage').textContent=' Page '+(adminOffset/50+1)+' ';
+    $('databaseStats').textContent=r.records.length+(r.records.length===1?' record':' records')+' on this page';
     $('adminContent').hidden=false;
   }
   function editRecord(table,row){
     editing={table,row};$('recordFields').replaceChildren();
-    var names=table==='inventory'?['gearId','gearType','size','endOfLifeDate','status','shopId','notes']:table==='rentals'?['dueDate','notes']:table==='items'?['notes']:['value'];
+    var names=table==='inventory'?['gearId','gearType','size','acquisitionYear','status','shopId','notes']:table==='rentals'?['dueDate','notes']:table==='items'?['notes']:['value'];
     names.forEach(function(name){
-      var label=document.createElement('label');label.textContent=name;
-      var choices=name==='shopId'?locations.shops.map(s=>s.id):name==='gearType'?['Ski','Snowboard','Boot','Pole','Helmet','Other']:name==='status'?['ACTIVE','REPAIR','RETIRED','LOST']:null;
+      var label=document.createElement('label');label.textContent=name==='acquisitionYear'?'Acquisition year':name;
+      var choices=name==='shopId'?locations.shops.map(s=>s.id):name==='gearType'?['Ski','Snowboard','Ski Boot','Snowboard Boot','Boot','Pole','Helmet','Other']:name==='status'?['ACTIVE','REPAIR','RETIRED','LOST']:null;
       var input=document.createElement(choices?'select':name==='notes'?'textarea':'input');input.name=name;
       if(choices)choices.forEach(v=>{var o=document.createElement('option');o.value=v;o.textContent=name==='shopId'?locations.shops.find(s=>s.id===v).name:v;input.appendChild(o);});
-      if(name==='dueDate'||name==='endOfLifeDate') input.type='date';
+      if(name==='acquisitionYear'){input.inputMode='numeric';input.maxLength=4;input.pattern='[1-9][0-9]{3}';}
+      if(name==='dueDate') input.type='date';
       input.value=row[name] || '';if(name==='gearId') input.readOnly=true;label.appendChild(input);$('recordFields').appendChild(label);
     });
-    $('recordEditor').hidden=false;$('recordEditor').scrollIntoView({block:'nearest'});
+    $('editError').textContent='';
+    $('editDialog').showModal();
   }
   async function download(path,filename){
     var res=await adminApi(path);var blob=await res.blob(),url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -848,7 +977,7 @@ function init(){
     };
     $('pendingEdit').onclick = () => showDraft();
     $('pendingDiscard').onclick = () => runPending($('pendingDiscard'),async()=>{
-      if (!window.confirm('Discard this pending rental?')) return;
+      if (!await confirmModal('Discard this pending rental?', 'The pending rental will be removed.')) return;
       await drafts('discard',{id:draft.id,revision:draft.revision});
       draft = null;
       setTab('pending');
@@ -875,24 +1004,81 @@ function init(){
       this.disabled=true;
       try{await api('/api/rentals/finish',{rentalId:state.activeRentalId,dueDate:$('reviewDue').value});state.activePassId=null;state.activeRentalId=null;renderCheckout(null,[],[]);setTab('checkout');setStatus('Rental saved');await refreshStats();}catch(e){showError(e);}finally{this.disabled=false;}
     };
-    $('inventoryForm').onsubmit=async function(e){e.preventDefault();var b=this.querySelector('button');b.disabled=true;try{var values=Object.fromEntries(new FormData(this));await api('/api/inventory/create',values);setStatus('Created '+values.gearId);this.reset();await loadInventory();}catch(e){showError(e);}finally{b.disabled=false;}};
-    function searchInventory(){clearTimeout(inventorySearchTimer);inventoryOffset=0;loadInventory().catch(showError);}
+    const inventoryForm=$('inventoryForm');
+    function updateBarcode(){
+      const {gearType,size,serialNumber}=inventoryForm.elements;
+      const barcode=inventoryBarcode(shopId,gearType.value,size.value,serialNumber.value);
+      $('barcodeText').value=barcode;
+      size.setCustomValidity(size.value && !inventoryBarcode(shopId,gearType.value,size.value,'001') ? 'Use a size such as 160, 26.5 or XL.' : '');
+      return barcode;
+    }
+    inventoryForm.addEventListener('input',updateBarcode);
+    inventoryForm.addEventListener('reset',()=>{$('barcodeText').value=''; inventoryForm.elements.size.setCustomValidity('');});
+    $('inventoryForm').onsubmit=async function(e){e.preventDefault();var b=this.querySelector('button');b.disabled=true;try{var values=Object.fromEntries(new FormData(this));values.gearId=updateBarcode();await api('/api/inventory/create',values);setStatus('Created '+values.gearId);this.reset();await loadInventory();}catch(e){showError(e);}finally{b.disabled=false;}};
+    function searchInventory(){clearTimeout(inventorySearchTimer);loadInventory().catch(showError);}
     $('inventorySearch').onclick=searchInventory;
-    $('inventoryQuery').oninput=()=>{++inventoryRequest;clearTimeout(inventorySearchTimer);inventorySearchTimer=setTimeout(searchInventory,250);};
+    $('inventoryQuery').oninput=()=>{++inventoryRequest;$('selectPage').disabled=$('printAll').disabled=true;clearTimeout(inventorySearchTimer);inventorySearchTimer=setTimeout(searchInventory,250);};
     $('inventoryQuery').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();searchInventory();}};
     $('clearInventorySearch').onclick=()=>{$('inventoryQuery').value='';searchInventory();};
-    $('inventoryPrev').onclick=()=>{inventoryOffset-=50;loadInventory().catch(showError);};$('inventoryNext').onclick=()=>{inventoryOffset+=50;loadInventory().catch(showError);};
     $('selectPage').onclick=()=>{inventoryPage.forEach(i=>selected.set(i.gearId,i));selectionCount();loadInventory().catch(showError);};
     $('clearSelection').onclick=()=>{selected.clear();selectionCount();loadInventory().catch(showError);};
     $('labelMode').onchange=()=>{$('labelOffsetWrap').hidden=$('labelMode').value!=='sheet';};
-    $('printSelected').onclick=()=>printLabels(Array.from(selected.values()),$('labelMode').value).catch(showError);
-    $('printAll').onclick=async()=>{try{var all=[],offset=0,r;do{r=await api('/api/inventory/search',{q:$('inventoryQuery').value,offset,limit:200});all.push(...r.items);offset+=200;if(all.length>3000)throw new Error('Narrow the search to 3,000 items or fewer.');}while(r.hasMore);await printLabels(all,$('labelMode').value);}catch(e){showError(e);}};
+    $('printSelected').onclick=()=>chooseLabels(Array.from(selected.values()));
+    $('printAll').onclick=()=>chooseLabels(inventoryPage);
+    $('cancelLabels').onclick=()=>$('labelSettings').close();
+    $('labelSettingsForm').onsubmit=async event=>{
+      event.preventDefault();
+      $('labelSettings').close();
+      try {await printLabels(labelBatch,$('labelMode').value);} catch(error){showError(error);}
+    };
     $('adminLogin').onsubmit=async e=>{e.preventDefault();adminToken=$('adminKey').value;$('adminKey').value='';adminOffset=0;try{await loadRecords();setStatus('Database unlocked');}catch(e){showError(e);}};
-    $('adminLock').onclick=()=>{adminToken='';$('adminContent').hidden=true;$('adminRecords').replaceChildren();$('recordEditor').hidden=true;editing=null;setStatus('Database locked');};
-    $('adminTable').onchange=()=>{adminOffset=0;$('recordEditor').hidden=true;loadRecords().catch(showError);};
+    const exportToggle=$('exportToggle'), exportOptions=$('exportOptions');
+    function toggleExports(open){
+      exportOptions.hidden=!open;
+      exportToggle.setAttribute('aria-expanded',String(open));
+    }
+    exportToggle.onclick=()=>toggleExports(exportOptions.hidden);
+    document.addEventListener('click',event=>{
+      if(!exportToggle.contains(event.target))toggleExports(false);
+    });
+    document.addEventListener('keydown',event=>{
+      if(event.key==='Escape' && !exportOptions.hidden){toggleExports(false);exportToggle.focus();}
+    });
+    $('recordsSearchForm').onsubmit=event=>{
+      event.preventDefault();clearTimeout(searchTimer);adminOffset=0;loadRecords().catch(showError);
+    };
+    let searchTimer;
+    $('adminSearch').oninput=()=>{
+      clearTimeout(searchTimer);
+      ++adminRequest;
+      adminOffset=0;
+      $('adminPrev').disabled=$('adminNext').disabled=true;
+      $('databaseStats').textContent='Searching…';
+      searchTimer=setTimeout(()=>loadRecords().catch(showError),200);
+    };
+    $('adminLock').onclick=()=>{clearTimeout(searchTimer);++adminRequest;$('adminSearch').value='';adminToken='';$('adminContent').hidden=true;$('adminRecords').replaceChildren();$('editDialog').close();editing=null;setStatus('Database locked');};
+    $('adminTable').onchange=()=>{clearTimeout(searchTimer);$('adminSearch').value='';adminOffset=0;$('editDialog').close();loadRecords().catch(showError);};
     $('adminRefresh').onclick=()=>loadRecords().catch(showError);$('adminPrev').onclick=()=>{adminOffset-=50;loadRecords().catch(showError);};$('adminNext').onclick=()=>{adminOffset+=50;loadRecords().catch(showError);};
-    $('recordEditor').onsubmit=async e=>{e.preventDefault();try{await adminApi('/api/admin/update',{table:editing.table,id:editing.row.id||editing.row.key,record:Object.fromEntries(new FormData(e.target))});$('recordEditor').hidden=true;await loadRecords();setStatus('Changes saved');}catch(e){showError(e);}};
-    $('cancelEdit').onclick=()=>{$('recordEditor').hidden=true;};
+    const editor=$('recordEditor'), dialog=$('editDialog');
+    const save=editor.querySelector('button.primary');
+    dialog.oncancel=event=>{if(save.disabled) event.preventDefault();};
+    dialog.onclose=()=>{editing=null;};
+    editor.onsubmit=async event=>{
+      event.preventDefault();
+      if(save.disabled || !editing)return;
+      save.disabled=$('cancelEdit').disabled=true;
+      $('editError').textContent='';
+      try {
+        await adminApi('/api/admin/update',{table:editing.table,id:editing.row.id||editing.row.key,record:Object.fromEntries(new FormData(editor))});
+        dialog.close();
+        await loadRecords();
+        setStatus('Changes saved');
+      } catch(error) {
+        $('editError').textContent=error.message;
+        showError(error);
+      } finally {save.disabled=$('cancelEdit').disabled=false;}
+    };
+    $('cancelEdit').onclick=()=>dialog.close();
     $('exJson').onclick=()=>download('/api/export.json','rental-backup.json').catch(showError);$('exCsv').onclick=()=>download('/api/export.csv','rental-items.csv').catch(showError);
   }
 

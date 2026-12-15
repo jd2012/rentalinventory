@@ -19,7 +19,7 @@ before(async()=>{
  // D1 exec expects each line to be a complete statement. Use prepared statements for triggers.
  const schema=await readFile('worker/schema.sql','utf8');
  for(const sql of schema.replace(/--[^\n]*/g,'').split(';').filter(s=>s.trim())) await db.prepare(sql).run();
- const migration=(await readFile('worker/migrations/0002_shared_workflows.sql','utf8'))+'\n'+(await readFile('worker/migrations/0003_resorts_shops.sql','utf8'))+'\n'+(await readFile('worker/migrations/0006_pending_rental_checkout.sql','utf8'))+'\n'+(await readFile('worker/migrations/0007_remove_guest_age.sql','utf8'));
+ const migration=(await readFile('worker/migrations/0002_shared_workflows.sql','utf8'))+'\n'+(await readFile('worker/migrations/0003_resorts_shops.sql','utf8'))+'\n'+(await readFile('worker/migrations/0006_pending_rental_checkout.sql','utf8'))+'\n'+(await readFile('worker/migrations/0007_remove_guest_age.sql','utf8'))+'\n'+(await readFile('worker/migrations/0008_inventory_acquisition.sql','utf8'));
  const parts=migration.replace(/--[^\n]*/g,'').match(/\s*(?:CREATE TRIGGER[\s\S]*?\nEND;|[^;]+;)/g);
  for(const sql of parts) await db.prepare(sql.trim()).run();
 });

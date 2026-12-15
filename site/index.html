@@ -6,11 +6,13 @@
   <title>Rental Inventory</title>
   <link rel="icon" type="image/png" href="./app-icon.png"/>
   <link rel="apple-touch-icon" href="./app-icon.png"/>
-  <link rel="stylesheet" href="./styles.css?v=12"/>
+  <link rel="stylesheet" href="./vendor/ant-colors.css"/>
+  <link rel="stylesheet" href="./styles.css?v=13"/>
 </head>
 <body>
+  <div id="resumeGate" hidden><button class="primary" id="resumeAccess"></button></div>
   <div id="locationModal" class="modal show" role="dialog" aria-modal="true" aria-labelledby="locationTitle">
-    <div class="modal-card"><h1 id="locationTitle">Select a resort</h1><div id="locationChoices">Loading locations…</div><p><a href="./privacy.html">Privacy policy</a></p></div>
+    <div class="modal-card"><h1 id="locationTitle">Select a resort</h1><div id="locationChoices">Loading locations…</div></div>
   </div>
   <header class="topbar">
     <div class="identity">
@@ -18,8 +20,7 @@
       <div id="selectedLocation" class="brand-sub">Choose your resort and shop</div>
     </div>
     <div class="header-actions">
-      <div id="dbStatus" class="status" role="status">Loading…</div>
-      <button id="appMenu" type="button" aria-label="Open app menu" aria-haspopup="dialog"><span aria-hidden="true">☰</span></button>
+      <button id="appMenu" type="button" aria-label="Open app menu" aria-haspopup="dialog"><svg class="ant-icon" aria-hidden="true" focusable="false"><use href="./vendor/ant-icons.svg#menu"/></svg></button>
     </div>
   </header>
 
@@ -36,7 +37,7 @@
   <main class="main">
     <section id="tab-dashboard" class="panel checkout-panel active">
       <h1>Overview</h1>
-      <div class="row"><button class="primary" id="overviewNew" hidden>New rental</button> <button id="overviewReturn">Return equipment</button></div>
+      <div class="row"><button class="primary" id="overviewNew" hidden><svg class="ant-icon" aria-hidden="true" focusable="false"><use href="./vendor/ant-icons.svg#new"/></svg>New rental</button> <button id="overviewReturn"><svg class="ant-icon" aria-hidden="true" focusable="false"><use href="./vendor/ant-icons.svg#return"/></svg>Return equipment</button></div>
       <dl class="overview-metrics">
         <div><dt>Items out</dt><dd id="overviewOut">—</dd></div>
         <div><dt>Due today</dt><dd id="overviewToday">—</dd></div>
@@ -57,10 +58,9 @@
     <section id="tab-new" class="panel checkout-panel">
       <h1>New rental</h1>
       <form id="pendingCreate" class="card pending-form">
-        <label>Guest pass (optional)<input name="passId" maxlength="120" autocomplete="off"></label>
+        <label>Guest pass<input name="passId" maxlength="120" autocomplete="off"></label>
         <label>Guest name<input name="guestName" maxlength="120" required autocomplete="off"></label>
         <label>Due back<input name="dueDate" type="date" required></label>
-        <p class="hint form-wide">Guest details become part of the rental record. <a href="./privacy.html">Privacy policy</a></p>
         <button class="primary form-wide">Save pending rental</button>
       </form>
     </section>
@@ -232,42 +232,42 @@
     <section id="tab-added" class="panel"><div class="card"><h2>Item confirmed</h2><p id="addedGear"></p><button id="scanMore" class="primary">Scan another piece</button><button id="addedDone">Done — review order</button></div></section>
     <section id="tab-inventory" class="panel"><div class="grid2">
       <div class="card"><h2>Add inventory item</h2><form id="inventoryForm" class="form-grid">
-        <label>Inventory barcode <input name="gearId" required maxlength="120" autocomplete="off"></label>
-        <label>Type <select name="gearType"><option>Ski</option><option>Snowboard</option><option>Boot</option><option>Pole</option><option>Helmet</option><option>Other</option></select></label>
-        <label>Size <input name="size" maxlength="80"></label>
-        <label>End of life <input name="endOfLifeDate" type="date"></label>
+        <label>Serial number <input id="serialNumber" name="serialNumber" required inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3" placeholder="001" autocomplete="off"></label>
+        <label>Type <select id="inventoryType" name="gearType"><option>Ski</option><option>Snowboard</option><option>Ski Boot</option><option>Snowboard Boot</option><option>Pole</option><option>Helmet</option></select></label>
+        <label>Size <input id="gearSize" name="size" required maxlength="80" title="Use letters, numbers, spaces or a decimal point"></label>
+        <label>Acquisition year <input name="acquisitionYear" inputmode="numeric" maxlength="4" pattern="[1-9][0-9]{3}"></label>
         <label>Service status <select name="status"><option>ACTIVE</option><option>REPAIR</option><option>RETIRED</option><option>LOST</option></select></label>
+        <label>Barcode text <output id="barcodeText" for="serialNumber gearSize inventoryType"></output></label>
         <label class="form-wide">Notes <textarea name="notes" maxlength="4000"></textarea></label>
         <button class="primary form-wide">Create item</button>
       </form></div>
       <div class="card"><h2>Inventory &amp; barcode labels</h2>
-        <div class="scanrow"><input id="inventoryQuery" type="search" maxlength="120" autocomplete="off" placeholder="Barcode, type, or size" aria-label="Search inventory"><button id="inventorySearch" type="button">Search</button><button id="clearInventorySearch" type="button">Clear search</button></div>
+        <div id="inventoryStats" class="dashboard-stats"></div><div class="scanrow"><input id="inventoryQuery" type="search" maxlength="120" autocomplete="off" placeholder="Barcode, type, or size" aria-label="Search inventory"><button id="inventorySearch" type="button">Search</button><button id="clearInventorySearch" type="button">Clear search</button></div>
         <p id="inventoryFeedback" role="status" aria-live="polite"></p>
-        <p>Select items across pages. Labels encode the exact inventory barcode.</p>
-        <div id="inventoryRows" class="list"></div><div class="row"><button id="inventoryPrev">Previous</button><button id="inventoryNext">Next</button></div>
+        <p>Select equipment to add its barcode to a label sheet.</p>
+        <div id="inventoryRows" class="list"></div>
         <p id="selectedCount" aria-live="polite">0 selected</p>
-        <div class="row"><button id="selectPage">Select this page</button><button id="clearSelection">Clear selection</button></div>
-<p>Print one label per selected inventory item. Choose the format matching the loaded media.</p>
-        <label>Printer / label format <select id="labelMode"><option value="zebra125">Zebra GK420t — 2 × 1.25 in roll</option><option value="zebra100">Zebra GK420t — 2 × 1 in roll</option><option value="single">Individual — 3 × 1 in</option><option value="sheet">US Letter — 30 labels</option></select></label>
-        <label id="labelOffsetWrap" hidden>Skip used labels (0–29) <input id="labelOffset" type="number" min="0" max="29" value="0"></label>
+        <div class="row"><button id="selectPage">Select all matches</button><button id="clearSelection">Clear selection</button></div>
+
         <div class="row"><button id="printSelected" class="primary">Print selected barcodes</button><button id="printAll">Print all matching barcodes</button></div>
-        <p>Zebra: select ZDesigner GK420t in the print dialog, match the paper size, use 100% scale and turn headers/footers off. Sheet mode retains 30 labels per US Letter page (2⅝ × 1 inch). Preview and test one label before a batch.</p>
+
       </div></div></section>
     <section id="tab-admin" class="panel"><div class="card">
-      <h2>Database administration</h2><p>Authorized administrators can browse every record. Checkout and return actions preserve assignment history.</p>
-      <form id="adminLogin"><label>Administrator key <input id="adminKey" type="password" required autocomplete="off"></label><button>Unlock database</button><button id="adminLock" type="button">Lock</button></form>
+      <div id="adminGate"><h2>Database administration</h2><p>Authorized administrators can browse every record. Checkout and return actions preserve assignment history.</p>
+      <form id="adminLogin"><label>Administrator key <input id="adminKey" type="password" required autocomplete="off"></label><button>Unlock database</button></form></div>
       <div id="adminContent" hidden>
-        <label>Records <select id="adminTable"><option value="inventory">Inventory</option><option value="rentals">Rentals</option><option value="items">Rental items &amp; assignment history</option><option value="meta">System metadata</option></select></label>
-        <button id="adminRefresh">Refresh</button><button id="exJson">Export JSON backup</button><button id="exCsv">Export rental CSV</button>
+        <div class="admin-selector"><label>Records <select id="adminTable"><option value="inventory">Inventory</option><option value="rentals">Rentals</option><option value="items">Rental items &amp; assignment history</option><option value="meta">System metadata</option></select></label>
+        <button id="adminRefresh" class="admin-icon" aria-label="Refresh" title="Refresh"><svg class="ant-icon" aria-hidden="true"><use href="./vendor/ant-icons.svg#refresh"/></svg></button><button id="adminLock" class="admin-icon" type="button" aria-label="Lock database" title="Lock database"><svg class="ant-icon" aria-hidden="true"><use href="./vendor/ant-icons.svg#lock"/></svg></button></div>
+        <p id="databaseStats" role="status"></p><div class="admin-tools"><form id="recordsSearchForm" role="search"><input type="search" id="adminSearch" placeholder="Search records" aria-label="Search records" autocomplete="off" maxlength="120"><button class="primary">Search</button></form><div class="export-tools"><button id="exportToggle" type="button" class="admin-icon" aria-label="Export records" aria-expanded="false" aria-controls="exportOptions" title="Export records"><svg class="ant-icon" aria-hidden="true"><use href="./vendor/ant-icons.svg#share"/></svg></button><div id="exportOptions" hidden><button id="exJson">Export JSON backup</button><button id="exCsv">Export rental CSV</button></div></div></div>
         <div class="table-scroll"><table id="adminRecords"></table></div>
-        <button id="adminPrev">Previous</button><span id="adminPage"></span><button id="adminNext">Next</button>
-        <form id="recordEditor" hidden><h3>Edit record</h3><div id="recordFields"></div><button class="primary">Save changes</button><button id="cancelEdit" type="button">Cancel</button></form>
+        <div class="admin-pages"><button id="adminPrev">Previous</button><span id="adminPage"></span><button id="adminNext">Next</button></div>
+        <dialog closedby="any" id="editDialog" class="app-dialog" aria-labelledby="editTitle"><form id="recordEditor"><h2 id="editTitle">Edit record</h2><p id="editError" role="alert"></p><div id="recordFields"></div><button class="primary">Save changes</button><button id="cancelEdit" type="button">Cancel</button></form></dialog>
       </div>
     </div></section>
   </main>
 
   <footer class="footer">
-    <div><a href="./privacy.html">Privacy policy</a> · <a href="./support.html">Support</a></div>
+    <div id="dbStatus" role="status">Loading…</div>
     <div>Shared rental database • Internet required</div>
   </footer>
 
@@ -286,35 +286,37 @@
   <script src="./config.js?v=5"></script>
   <script src="./vendor/JsBarcode.all.min.js"></script>
   <script src="./labels.js"></script>
-  <script src="./app.js?v=15"></script>
-<dialog id="appMenuDialog" class="app-dialog" aria-labelledby="appMenuTitle">
-  <h2 id="appMenuTitle">App menu</h2>
+  <script type="module" src="./app.js?v=17"></script>
+  <script defer src="./vendor/workbench.js"></script>
+<dialog closedby="any" id="labelSettings" class="app-dialog" aria-labelledby="labelTitle">
+  <form id="labelSettingsForm"><h2 id="labelTitle">Print labels</h2>
+  <p id="labelQuantity"></p>
+        <label>Printer / label format <select id="labelMode"><option value="zebra125">Zebra GK420t — 2 × 1.25 in roll</option><option value="zebra100">Zebra GK420t — 2 × 1 in roll</option><option value="single">Individual — 3 × 1 in</option><option value="sheet">US Letter — 30 labels</option></select></label>
+        <label id="labelOffsetWrap" hidden>Skip used labels (0–29) <input id="labelOffset" type="number" min="0" max="29" value="0"></label>
+  <details><summary>Printer setup help</summary>        <p>Zebra: select ZDesigner GK420t in the print dialog, match the paper size, use 100% scale and turn headers/footers off. Sheet mode retains 30 labels per US Letter page (2⅝ × 1 inch). Preview and test one label before a batch.</p></details>
+  <div class="row"><button class="primary">Preview labels</button><button type="button" id="cancelLabels">Cancel</button></div>
+  </form>
+</dialog>
+<dialog closedby="any" id="appMenuDialog" class="app-dialog" aria-labelledby="appMenuTitle">
+  <header class="menu-heading"><h2 id="appMenuTitle">App menu</h2><form method="dialog"><button class="admin-icon" aria-label="Close app menu">×</button></form></header>
   <div class="app-dialog-actions">
-    <button id="changeShop" type="button">Change shop</button>
-    <button id="lockApp" type="button">Lock app</button>
-    <button id="openAbout" type="button">About</button>
-    <form method="dialog"><button>Close</button></form>
+    <button id="changeShop" type="button"><svg class="ant-icon" aria-hidden="true" focusable="false"><use href="./vendor/ant-icons.svg#shop"/></svg>Change shop</button>
+    <button id="lockApp" type="button"><svg class="ant-icon" aria-hidden="true" focusable="false"><use href="./vendor/ant-icons.svg#lock"/></svg>Lock app</button>
+    <a id="openAbout" href="./about.html" target="_blank" rel="noopener"><svg class="ant-icon" aria-hidden="true" focusable="false"><use href="./vendor/ant-icons.svg#about"/></svg>About</a>
+
   </div>
 </dialog>
-<dialog id="aboutDialog" class="app-dialog" aria-labelledby="aboutTitle">
-  <h2 id="aboutTitle">About Rental Inventory</h2>
-  <p>Web version 0.1.5</p>
-  <ul>
-    <li><a href="./privacy.html">Privacy policy</a></li>
-    <li><a href="./support.html">Support</a></li>
-    <li><a href="mailto:Support@rentals.jd2012.work?subject=Rental%20Inventory%20issue%20%28web%200.1.5%29">Report issue</a></li>
-  </ul>
-  <p class="hint">Leave out shop PINs and guest information when reporting an issue.</p>
-  <form method="dialog"><button>Close</button></form>
-</dialog>
+
 <!-- PIN Modal -->
 <div id="pinModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
   <div class="modal-card">
     <h2 id="pinTitle" class="modal-title">Enter shop PIN</h2>
     <div class="modal-body">
-      <div class="hint" style="margin-top:0">This site connects to the shared rentals database. Enter the shop PIN to continue.</div>
-      <div class="scanrow">
-        <input id="pinInput" class="scan" type="password" placeholder="Shop PIN" aria-label="Shop PIN" inputmode="numeric"/>
+      <div class="pin-entry">
+        <div class="pin-boxes">
+          <input id="pinInput" type="password" aria-label="Four-digit shop PIN" aria-describedby="pinErr" inputmode="numeric" maxlength="4" autocomplete="off">
+          <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+        </div>
         <button id="pinGo" class="primary">Unlock</button>
       </div>
       <div id="pinErr" class="hint" role="alert" style="margin-top:10px; color: var(--danger); display:none"></div>

@@ -115,7 +115,7 @@ export async function returnAllForPass(passId: string) {
 export async function lookupGear(barcode: string): Promise<GearItem> {
   const result = await request<{
     item: null | { gearId: string; gearType?: string; passId?: string; rentalId?: string; outTime?: string; size?: string; dueDate?: string; overdue?: boolean };
-    inventory: null | { gearId: string; gearType?: string; size?: string; status?: string; endOfLifeDate?: string };
+    inventory: null | { gearId: string; gearType?: string; size?: string; status?: string; acquisitionYear?: number | null };
   }>('/api/lookup/gear', { gearId: barcode });
 
   if (result.item) {
@@ -137,7 +137,7 @@ export async function lookupGear(barcode: string): Promise<GearItem> {
     type: result.inventory?.gearType,
     size: result.inventory?.size,
     status: result.inventory?.status || 'UNKNOWN',
-    endOfLifeDate: result.inventory?.endOfLifeDate,
+    acquisitionYear: result.inventory?.acquisitionYear,
   };
 }
 

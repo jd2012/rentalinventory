@@ -536,7 +536,7 @@ function RentalApp() {
             <Card label="Status" value={inventoryItem.status ?? '—'} />
             {inventoryItem.passId && <Card label="Checked out to pass" value={inventoryItem.passId} />}
             {inventoryItem.dueDate && <Card label={inventoryItem.overdue ? 'Overdue since' : 'Due date'} value={inventoryItem.dueDate} />}
-            {inventoryItem.endOfLifeDate && <Card label="End of life" value={inventoryItem.endOfLifeDate} />}
+            {inventoryItem.acquisitionYear && <Card label="Acquisition year" value={String(inventoryItem.acquisitionYear)} />}
             <PrimaryButton label="Scan another" onPress={() => { setInventoryItem(null); setScreen('scanGear'); }} />
             <SecondaryButton label="Home" onPress={() => setScreen('home')} />
           </ScrollView>

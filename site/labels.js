@@ -25,8 +25,10 @@
       }
       return svg;
     });
-    const old=document.getElementById('labelPreview');if(old)old.remove();
-    const frame=document.createElement('iframe');frame.id='labelPreview';frame.title='Barcode print preview';document.body.appendChild(frame);
+    document.getElementById('labelBackdrop')?.remove();
+    const backdrop=document.createElement('div');backdrop.id='labelBackdrop';document.body.append(backdrop);
+    backdrop.onclick=e=>{if(e.target===backdrop)backdrop.remove();};
+    const frame=document.createElement('iframe');frame.id='labelPreview';frame.title='Barcode print preview';backdrop.appendChild(frame);
     const doc=frame.contentDocument;
     doc.open();doc.write('<!doctype html><html><head><title>Inventory labels</title></head><body></body></html>');doc.close();
     const single=options.mode==='single'||zebra;
@@ -42,7 +44,7 @@
     `;doc.head.appendChild(style);
     const toolbar=doc.createElement('div');toolbar.className='toolbar';
     const print=doc.createElement('button');print.textContent='Print labels';print.onclick=()=>frame.contentWindow.print();toolbar.appendChild(print);
-    const close=doc.createElement('button');close.textContent='Close preview';close.onclick=()=>frame.remove();toolbar.appendChild(close);
+    const close=doc.createElement('button');close.textContent='Close preview';close.onclick=()=>backdrop.remove();toolbar.appendChild(close);
     const hint=doc.createElement('span');hint.textContent=labels.length+' labels • '+(zebra?'Select ZDesigner GK420t; paper 2 × '+(options.mode==='zebra100'?'1':'1.25')+' in; ':'')+'Print at 100%, headers/footers off';toolbar.appendChild(hint);doc.body.appendChild(toolbar);
     const capacity=single?1:30;let page;
     const offset=single?0:options.offset;

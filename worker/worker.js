@@ -1,7 +1,8 @@
+import {inventoryBarcode} from '../site/inventory-barcode.mjs';
 /** Shared API for the website and Expo apps. Existing text IDs and status values remain stable. */
 class ApiError extends Error { constructor(message, status=400) { super(message); this.status=status; } }
 const statuses = ['ACTIVE','REPAIR','RETIRED','LOST'];
-const types = ['Ski','Snowboard','Boot','Pole','Helmet','Other'];
+const types = ['Ski','Snowboard','Ski Boot','Snowboard Boot','Boot','Pole','Helmet','Other'];
 function str(value, name, max=120, required=true) {
   if (value != null && typeof value !== 'string') throw new ApiError(`${name} must be text.`);
   const result=(value || '').trim();
@@ -30,9 +31,9 @@ async function auth(req,env,admin=false) {
   if (!key) throw new ApiError(admin?'Administrator access is not configured.':'Shop access is not configured.',503);
   if (!await equalSecret(token,key)) throw new ApiError(admin?'Administrator access required.':'PIN rejected.',admin?403:401);
 }
-const inventorySelect=`SELECT gear_id AS gearId,gear_type AS gearType,size,size AS gearSize,end_of_life_date AS endOfLifeDate,end_of_life_date AS eolDate,status,notes,shop_id AS shopId,(SELECT name FROM shops WHERE shop_id=inventory.shop_id) AS shopName,updated_at AS updatedAt FROM inventory`;
+const inventorySelect=`SELECT gear_id AS gearId,serial_number AS serialNumber,acquisition_year AS acquisitionYear,gear_type AS gearType,size,size AS gearSize,end_of_life_date AS endOfLifeDate,end_of_life_date AS eolDate,status,notes,shop_id AS shopId,(SELECT name FROM shops WHERE shop_id=inventory.shop_id) AS shopName,updated_at AS updatedAt FROM inventory`;
 const rentalSelect=`SELECT rental_id AS id,rental_id AS rentalId,pass_id AS passId,out_time AS outTime,closed_time AS closedTime,status,due_date AS dueDate,notes,guest_name AS guestName,shop_id AS shopId,(SELECT name FROM shops WHERE shop_id=rentals.shop_id) AS shopName FROM rentals`;
-const itemSelect=`SELECT i.item_id AS id,i.item_id AS itemId,i.rental_id AS rentalId,i.pass_id AS passId,i.gear_id AS gearId,COALESCE(v.gear_type,i.gear_type) AS gearType,v.size,v.size AS gearSize,v.end_of_life_date AS endOfLifeDate,v.status AS equipmentStatus,i.out_time AS outTime,i.return_time AS returnTime,i.status,i.notes,r.shop_id AS shopId,(SELECT name FROM shops WHERE shop_id=r.shop_id) AS shopName,r.due_date AS dueDate FROM rental_items i JOIN rentals r ON r.rental_id=i.rental_id LEFT JOIN inventory v ON v.gear_id=i.gear_id`;
+const itemSelect=`SELECT i.item_id AS id,i.item_id AS itemId,i.rental_id AS rentalId,i.pass_id AS passId,i.gear_id AS gearId,COALESCE(v.gear_type,i.gear_type) AS gearType,v.size,v.size AS gearSize,v.acquisition_year AS acquisitionYear,v.end_of_life_date AS endOfLifeDate,v.status AS equipmentStatus,i.out_time AS outTime,i.return_time AS returnTime,i.status,i.notes,r.shop_id AS shopId,(SELECT name FROM shops WHERE shop_id=r.shop_id) AS shopName,r.due_date AS dueDate FROM rental_items i JOIN rentals r ON r.rental_id=i.rental_id LEFT JOIN inventory v ON v.gear_id=i.gear_id`;
 async function rows(env,sql,...args) { return (await env.DB.prepare(sql).bind(...args).all()).results || []; }
 async function first(env,sql,...args) { return env.DB.prepare(sql).bind(...args).first(); }
 function statement(env,sql,...args) { return env.DB.prepare(sql).bind(...args); }
@@ -49,14 +50,24 @@ function validateInventory(b) {
   return {gearId,gearType,size:str(b.size ?? b.gearSize,'size',80,false),endOfLifeDate:date(b.endOfLifeDate ?? b.eolDate,'endOfLifeDate'),status,notes:str(b.notes,'notes',4000,false)};
 }
 async function saveInventory(env,b,createOnly=false) {
+  if (createOnly && b.serialNumber !== undefined) {
+    const serial=str(b.serialNumber,'serialNumber',3);
+    const gearId=inventoryBarcode(env.SHOP_ID,b.gearType,str(b.size,'size',80),serial);
+    if (!gearId) throw new ApiError('Check the shop, equipment type, size and numeric serial (000–999).');
+    if (b.gearId !== undefined && b.gearId !== gearId) throw new ApiError('Barcode does not match inventory details.');
+    b={...b,gearId,serialNumber:serial.padStart(3,'0')};
+  }
   const v=validateInventory(b);
   const old=await inventory(env,v.gearId);
   const shopId=env.SHOP_ID || b.shopId || old?.shopId;
   if(!shopId || !await first(env,'SELECT 1 FROM shops WHERE shop_id=?',shopId)) throw new ApiError('Select a valid shop.');
   if(env.SHOP_ID && b.shopId && b.shopId!==env.SHOP_ID) throw new ApiError('Only administrators can move equipment between shops.',403);
   if (createOnly && old) throw new ApiError('This inventory barcode already exists.',409);
-  await statement(env,`INSERT INTO inventory(gear_id,gear_type,size,end_of_life_date,status,notes,updated_at,shop_id) VALUES(?,?,?,?,?,?,?,?) ${createOnly?'':`ON CONFLICT(gear_id) DO UPDATE SET gear_type=excluded.gear_type,size=excluded.size,end_of_life_date=excluded.end_of_life_date,status=excluded.status,notes=excluded.notes,updated_at=excluded.updated_at,shop_id=excluded.shop_id ${env.SHOP_ID?'WHERE inventory.shop_id=excluded.shop_id':''}`}`,
-    v.gearId,v.gearType,v.size,v.endOfLifeDate,v.status,b.notes===undefined?(old?.notes || ''):v.notes,new Date().toISOString(),shopId).run();
+  const year=b.acquisitionYear;
+  if(year!=null && year!=='' && !/^[1-9]\d{3}$/.test(String(year))) throw new ApiError('Enter a four-digit acquisition year.');
+  const serial=b.serialNumber===undefined ? old?.serialNumber : str(b.serialNumber,'serialNumber',120,false);
+  await statement(env,`INSERT INTO inventory(gear_id,gear_type,size,end_of_life_date,status,notes,updated_at,shop_id,serial_number,acquisition_year) VALUES(?,?,?,?,?,?,?,?,?,?) ${createOnly?'':`ON CONFLICT(gear_id) DO UPDATE SET serial_number=excluded.serial_number,acquisition_year=excluded.acquisition_year,gear_type=excluded.gear_type,size=excluded.size,end_of_life_date=excluded.end_of_life_date,status=excluded.status,notes=excluded.notes,updated_at=excluded.updated_at,shop_id=excluded.shop_id ${env.SHOP_ID?'WHERE inventory.shop_id=excluded.shop_id':''}`}`,
+    v.gearId,v.gearType,v.size,b.endOfLifeDate===undefined && b.eolDate===undefined ? old?.endOfLifeDate ?? null : v.endOfLifeDate,v.status,b.notes===undefined?(old?.notes || ''):v.notes,new Date().toISOString(),shopId,serial || null,year===undefined ? old?.acquisitionYear ?? null : year ? Number(year) : null).run();
   return inventory(env,v.gearId);
 }
 function integer(v,fallback,max) { const n=v==null?fallback:Number(v); if(!Number.isInteger(n)||n<0||n>max) throw new ApiError('Invalid pagination.'); return n; }

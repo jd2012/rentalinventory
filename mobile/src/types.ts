@@ -18,7 +18,7 @@ export type GearItem = {
   outTime?: string;
   dueDate?: string;
   overdue?: boolean;
-  endOfLifeDate?: string;
+  acquisitionYear?: number | null;
 };
 
 export type Stats = {
