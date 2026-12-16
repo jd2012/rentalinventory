@@ -545,7 +545,9 @@ function RentalApp() {
     }
 
     if (screen === 'resort' || screen === 'shop') {
-      return <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={[styles.page, styles.entryPage]}>
+      return <SafeAreaView style={styles.safe}>
+        <View style={styles.entryToolbar}><AppMenu /></View>
+        <ScrollView contentContainerStyle={[styles.page, styles.entryPage]}>
         <Text accessibilityRole="header" style={[styles.heading, styles.centerText]}>{screen==='resort'?'Select a resort':'Select a shop'}</Text>
         {locationError ? <><Text style={styles.note}>{locationError}</Text><SecondaryButton label="Try again" onPress={loadLocations}/></> : !locations ? <Text>Loading locations…</Text> : null}
         {screen==='resort' ? locations?.resorts.map(r=><PrimaryButton key={r.id} label={r.name} onPress={()=>{setResortId(r.id);setScreen('shop');}}/>) : <>
@@ -553,19 +555,16 @@ function RentalApp() {
           {locations?.shops.filter(s=>s.resortId===resortId).map(s=><PrimaryButton key={s.id} label={s.name} onPress={()=>{setShopId(s.id);setShopName(s.name);void AsyncStorage.setItem('selectedShopId',s.id);setScreen('login');}}/>)}
           <SecondaryButton label="Back to resorts" onPress={()=>setScreen('resort')}/>
         </>}
-        <AppMenu />
       </ScrollView></SafeAreaView>;
     }
     if (screen === 'login') {
       return (
         <SafeAreaView style={styles.safe}>
+          <View style={styles.entryToolbar}><AppMenu onChangeShop={changeShop} disabled={busy} /></View>
           <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[styles.page, styles.entryPage]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-            <View style={{gap: 8}}>
-              <View>
+            <View>
                 <Text accessibilityRole="header" style={[styles.logo, styles.centerText]}>Rental Inventory</Text>
                 <Text style={[styles.subtitle, styles.centerText]}>{shopName}</Text>
-              </View>
-              <AppMenu onChangeShop={changeShop} disabled={busy} />
             </View>
             <Text style={[styles.subtitle, styles.centerText]}>Enter shop PIN</Text>
             <PinEntry value={pin} onChange={setPin} onSubmit={login} />
@@ -935,7 +934,7 @@ function AppMenu({ onChangeShop, onLock, disabled }: {
     void Linking.openURL(`mailto:Support@rentals.jd2012.work?subject=${subject}`).catch(() => openPage('support'));
   }
   return <>
-    <Pressable style={[styles.menuTrigger, !onLock && {alignSelf:'center'}]} accessibilityRole="button" accessibilityLabel="Open app menu"
+    <Pressable style={styles.menuTrigger} accessibilityRole="button" accessibilityLabel="Open app menu"
       accessibilityState={{ disabled, expanded: page !== 'closed' }} disabled={disabled} onPress={() => setPage('menu')}>
       <View accessible={false} style={styles.menuIcon}>
         {[0, 1, 2].map(line => <View key={line} style={styles.menuLine} />)}
@@ -991,6 +990,7 @@ const styles = StyleSheet.create({
   appLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
   appLinkText: { color: palette.focus, fontSize: 15, textDecorationLine: 'underline' },
   page: { flexGrow: 1, padding: 16, gap: 12, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  entryToolbar: { alignItems: 'flex-end', paddingHorizontal: 16, paddingTop: 8 },
   entryPage: { justifyContent: 'center', maxWidth: 480 },
   centerText: { textAlign: 'center' },
   homePage: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16, gap: 12, width: '100%', maxWidth: 1024, alignSelf: 'center' },
