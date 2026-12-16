@@ -3,7 +3,33 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { Miniflare } from 'miniflare';
 
-const port = Number(process.env.PREVIEW_PORT || 4191);
+const mobile = process.argv.includes('--mobile');
+const port = Number(process.env.PREVIEW_PORT || (mobile ? 4197 : 4191));
+const previewDir = resolve('scripts/mobile-preview');
+let mobileBundle;
+if (mobile) {
+  const { build } = await import('esbuild');
+  const result = await build({
+    entryPoints: [resolve(previewDir, 'entry.tsx')],
+    bundle: true,
+    write: false,
+    jsx: 'automatic',
+    define: {
+      __DEV__: 'false',
+      'process.env.NODE_ENV': '"production"',
+      'process.env.EXPO_PUBLIC_API_BASE_URL': 'window.location.origin',
+    },
+    alias: {
+      react: resolve('node_modules/react'),
+      'react-native': 'react-native-web',
+      'react-native-safe-area-context': resolve(previewDir, 'safe.ts'),
+      'expo-camera': resolve(previewDir, 'camera.ts'),
+      '@expo/ui/community/datetime-picker': resolve(previewDir, 'date.tsx'),
+      '@react-native-async-storage/async-storage': resolve(previewDir, 'storage.ts'),
+    },
+  });
+  mobileBundle = result.outputFiles[0].contents;
+}
 const root = resolve('site');
 try { process.loadEnvFile('.env.rental-preview'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
 const types = {
@@ -53,6 +79,14 @@ createServer(async (request, response) => {
   const localUrl = new URL(request.url, 'http://localhost');
   try {
     response.setHeader('Content-Security-Policy', "connect-src 'self'");
+    if (mobile && localUrl.pathname === '/') {
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(await readFile(resolve(previewDir, 'index.html')));
+      return;
+    }
+    if (mobile && localUrl.pathname === '/app.js') {
+      response.writeHead(200, { 'content-type': types['.js'] }).end(mobileBundle);
+      return;
+    }
     if (localUrl.pathname === '/config.js') {
       response.writeHead(200, { 'content-type': types['.js'] });
       response.end('window.KRT_API_BASE = location.origin; window.KRT_API_FALLBACKS = [];');
