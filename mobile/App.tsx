@@ -545,32 +545,31 @@ function RentalApp() {
     }
 
     if (screen === 'resort' || screen === 'shop') {
-      return <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={styles.page}>
-        <Text accessibilityRole="header" style={styles.heading}>{screen==='resort'?'Select a resort':'Select a shop'}</Text>
+      return <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={[styles.page, styles.entryPage]}>
+        <Text accessibilityRole="header" style={[styles.heading, styles.centerText]}>{screen==='resort'?'Select a resort':'Select a shop'}</Text>
         {locationError ? <><Text style={styles.note}>{locationError}</Text><SecondaryButton label="Try again" onPress={loadLocations}/></> : !locations ? <Text>Loading locations…</Text> : null}
         {screen==='resort' ? locations?.resorts.map(r=><PrimaryButton key={r.id} label={r.name} onPress={()=>{setResortId(r.id);setScreen('shop');}}/>) : <>
-          <Text style={styles.subtitle}>{locations?.resorts.find(r=>r.id===resortId)?.name}</Text>
+          <Text style={[styles.subtitle, styles.centerText]}>{locations?.resorts.find(r=>r.id===resortId)?.name}</Text>
           {locations?.shops.filter(s=>s.resortId===resortId).map(s=><PrimaryButton key={s.id} label={s.name} onPress={()=>{setShopId(s.id);setShopName(s.name);void AsyncStorage.setItem('selectedShopId',s.id);setScreen('login');}}/>)}
           <SecondaryButton label="Back to resorts" onPress={()=>setScreen('resort')}/>
         </>}
-        <AppLinks />
+        <AppMenu />
       </ScrollView></SafeAreaView>;
     }
     if (screen === 'login') {
       return (
         <SafeAreaView style={styles.safe}>
-          <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-            <View style={styles.homeHeader}>
-              <View style={styles.homeIdentity}>
-                <Text accessibilityRole="header" style={styles.logo}>Rental Inventory</Text>
-                <Text style={styles.subtitle}>{shopName}</Text>
+          <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[styles.page, styles.entryPage]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+            <View style={{gap: 8}}>
+              <View>
+                <Text accessibilityRole="header" style={[styles.logo, styles.centerText]}>Rental Inventory</Text>
+                <Text style={[styles.subtitle, styles.centerText]}>{shopName}</Text>
               </View>
               <AppMenu onChangeShop={changeShop} disabled={busy} />
             </View>
-            <Text style={styles.subtitle}>Enter shop PIN</Text>
+            <Text style={[styles.subtitle, styles.centerText]}>Enter shop PIN</Text>
             <PinEntry value={pin} onChange={setPin} onSubmit={login} />
             <PrimaryButton label={busy ? 'Unlocking…' : 'Unlock'} onPress={login} disabled={busy || pin.length !== 4} />
-            <AppLinks />
           </ScrollView>
         </SafeAreaView>
       );
@@ -634,7 +633,7 @@ function RentalApp() {
 function PinEntry({value, onChange, onSubmit}: {value:string; onChange:(pin:string)=>void; onSubmit:()=>void}) {
   const [focused, setFocused] = useState(false);
   const [cursor, setCursor] = useState(0);
-  return <View style={{flexDirection:'row', gap:8, width:'100%', maxWidth:320}}>
+  return <View style={{flexDirection:'row', gap:8, width:'100%', maxWidth:320, alignSelf:'center'}}>
     {[0,1,2,3].map(index => <View key={index} accessible={false} accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants" style={{flex:1, height:60, justifyContent:'center', alignItems:'center',
         borderRadius:control.radius, borderWidth:focused && index === cursor ? 3 : 1,
@@ -790,25 +789,21 @@ function PendingWorkflow({initial, defaultDue, onChange, onBack, onPassCheckout}
   }
 
   return <SafeAreaView style={styles.safe}><ScreenTransition route={page}>
-    <ScrollView contentContainerStyle={styles.checkoutPage} keyboardShouldPersistTaps="handled">
-      <Text style={styles.checkoutHeading} accessibilityRole="header">{{
+    <ScrollView contentContainerStyle={[styles.checkoutPage, page === 'new' && styles.entryPage]} keyboardShouldPersistTaps="handled">
+      <Text style={[styles.checkoutHeading, page === 'new' && styles.centerText]} accessibilityRole="header">{{
         new:'New rental',list:'Pending rentals',equipment:'Equipment assignment',review:'Review checkout',
       }[page]}</Text>
       {feedback ? <Text accessibilityLiveRegion="polite" style={styles.note}>{feedback}</Text> : null}
       {busy && <ActivityIndicator accessibilityLabel="Working" />}
       {page === 'new' && <>
-        <RentalField label="Guest pass (optional)" value={pass} onChangeText={setPass} maxLength={120} />
-        <SecondaryButton label="Scan guest pass" onPress={() => setScanning('pass')} />
+        <RentalField label="Guest name" value={name} onChangeText={setName} maxLength={120} />
         <View style={[styles.checkoutFields, alignFields && styles.checkoutFieldsAcross]}>
           <View style={alignFields && styles.checkoutFieldGrow}>
-            <RentalField label="Guest name" value={name} onChangeText={setName} maxLength={120} />
+            <RentalField label="Guest pass" value={pass} onChangeText={setPass} maxLength={120} />
           </View>
-          <View style={alignFields && styles.checkoutFieldGrow}>
-            <RentalDatePicker value={due} onChange={setDue} />
-          </View>
+          <SecondaryButton label="Scan guest pass" onPress={() => setScanning('pass')} />
         </View>
-        <Text style={styles.note}>Guest details become part of the rental record.</Text>
-        <AppLinks />
+        <RentalDatePicker value={due} onChange={setDue} />
         <PrimaryButton label="Save pending rental" disabled={busy || !name.trim() || !due}
           onPress={() => void run(async () => {
             await savePending('create',{guestName:name,passId:pass,dueDate:due});
@@ -870,7 +865,7 @@ function RentalDatePicker({value, minimumDate, onChange}: {
   const [open, setOpen] = useState(false);
   return <View>
     <SecondaryButton label={`Due back · ${value || 'Choose date'}`} onPress={() => setOpen(!open)} />
-    {open && <DateTimePicker mode="date" value={value ? new Date(value + 'T12:00:00') : tomorrow()}
+    {open && <DateTimePicker themeVariant="light" mode="date" value={value ? new Date(value + 'T12:00:00') : tomorrow()}
       minimumDate={minimumDate} display={Platform.OS === 'ios' ? 'inline' : 'default'}
       presentation={Platform.OS === 'android' ? 'dialog' : 'inline'} accentColor={palette.primary}
       onDismiss={() => setOpen(false)} onValueChange={(_, selected) => {
@@ -928,7 +923,7 @@ function openPage(page: 'privacy' | 'support') {
 }
 
 function AppMenu({ onChangeShop, onLock, disabled }: {
-  onChangeShop: () => void;
+  onChangeShop?: () => void;
   onLock?: () => void;
   disabled?: boolean;
 }) {
@@ -940,7 +935,7 @@ function AppMenu({ onChangeShop, onLock, disabled }: {
     void Linking.openURL(`mailto:Support@rentals.jd2012.work?subject=${subject}`).catch(() => openPage('support'));
   }
   return <>
-    <Pressable style={styles.menuTrigger} accessibilityRole="button" accessibilityLabel="Open app menu"
+    <Pressable style={[styles.menuTrigger, !onLock && {alignSelf:'center'}]} accessibilityRole="button" accessibilityLabel="Open app menu"
       accessibilityState={{ disabled, expanded: page !== 'closed' }} disabled={disabled} onPress={() => setPage('menu')}>
       <View accessible={false} style={styles.menuIcon}>
         {[0, 1, 2].map(line => <View key={line} style={styles.menuLine} />)}
@@ -950,17 +945,16 @@ function AppMenu({ onChangeShop, onLock, disabled }: {
       <View style={styles.menuOverlay}><ScreenTransition route={page} menu>
         <ScrollView style={styles.menuCard} contentContainerStyle={styles.menuContent} bounces={false}
           accessibilityViewIsModal>
-          <Text accessibilityRole="header" style={styles.checkoutSectionTitle}>
+          <Text accessibilityRole="header" style={[styles.checkoutSectionTitle, styles.centerText]}>
             {page === 'about' ? 'About Rental Inventory' : 'App menu'}
           </Text>
           {page === 'about' ? <>
-            <Text style={styles.subtitle}>Version {version}</Text>
+            <Text style={[styles.subtitle, styles.centerText]}>Version {version}</Text>
             <AppLinks />
             <SecondaryButton label="Report issue" onPress={reportIssue} />
-            <Text style={styles.note}>Leave out shop PINs and guest information when reporting an issue.</Text>
             <SecondaryButton label="Back to app menu" onPress={() => setPage('menu')} />
           </> : <>
-            <SecondaryButton label="Change shop" onPress={() => { close(); onChangeShop(); }} />
+            {onChangeShop && <SecondaryButton label="Change shop" onPress={() => { close(); onChangeShop(); }} />}
             {onLock && <SecondaryButton label="Lock app" onPress={() => { close(); onLock(); }} />}
             <SecondaryButton label="About" onPress={() => setPage('about')} />
           </>}
@@ -997,6 +991,8 @@ const styles = StyleSheet.create({
   appLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
   appLinkText: { color: palette.focus, fontSize: 15, textDecorationLine: 'underline' },
   page: { flexGrow: 1, padding: 16, gap: 12, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  entryPage: { justifyContent: 'center', maxWidth: 480 },
+  centerText: { textAlign: 'center' },
   homePage: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16, gap: 12, width: '100%', maxWidth: 1024, alignSelf: 'center' },
   homeHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   homeIdentity: { flex: 1, minWidth: 0 },
@@ -1005,8 +1001,8 @@ const styles = StyleSheet.create({
   menuTrigger: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: control.radius, backgroundColor: palette.surface },
   menuIcon: { width: 19, gap: 4 },
   menuLine: { height: 2, backgroundColor: palette.text },
-  menuOverlay: { flex: 1, backgroundColor: '#162829bf', justifyContent: 'flex-start', paddingHorizontal: 16, paddingTop: 64 },
-  menuCard: { flexGrow: 0, width: '100%', maxWidth: 320, maxHeight: '100%', alignSelf: 'flex-end', backgroundColor: palette.surface, borderRadius: control.radius },
+  menuOverlay: { flex: 1, backgroundColor: '#162829bf', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 48 },
+  menuCard: { flexGrow: 0, width: '100%', maxWidth: 320, maxHeight: '100%', alignSelf: 'center', backgroundColor: palette.surface, borderRadius: control.radius },
   menuContent: { padding: 16, gap: 12 },
   homeGrid: { flex: 1, gap: 8 },
   homeRow: { flex: 1, flexDirection: 'row', gap: 8 },
