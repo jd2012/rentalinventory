@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import {
   Alert,
   ActivityIndicator,
+  KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
@@ -561,15 +562,17 @@ function RentalApp() {
       return (
         <SafeAreaView style={styles.safe}>
           <View style={styles.entryToolbar}><AppMenu onChangeShop={changeShop} disabled={busy} /></View>
-          <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[styles.page, styles.entryPage]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-            <View>
-                <Text accessibilityRole="header" style={[styles.logo, styles.centerText]}>Rental Inventory</Text>
-                <Text style={[styles.subtitle, styles.centerText]}>{shopName}</Text>
-            </View>
-            <Text style={[styles.subtitle, styles.centerText]}>Enter shop PIN</Text>
-            <PinEntry value={pin} onChange={setPin} onSubmit={login} />
-            <PrimaryButton label={busy ? 'Unlocking…' : 'Unlock'} onPress={login} disabled={busy || pin.length !== 4} />
-          </ScrollView>
+          <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <ScrollView contentContainerStyle={[styles.page, styles.entryPage]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+              <View>
+                  <Text accessibilityRole="header" style={[styles.logo, styles.centerText]}>Rental Inventory</Text>
+                  <Text style={[styles.subtitle, styles.centerText]}>{shopName}</Text>
+              </View>
+              <Text style={[styles.subtitle, styles.centerText]}>Enter shop PIN</Text>
+              <PinEntry value={pin} onChange={setPin} onSubmit={login} />
+              <PrimaryButton label={busy ? 'Unlocking…' : 'Unlock'} onPress={login} disabled={busy || pin.length !== 4} />
+            </ScrollView>
+          </KeyboardAvoidingView>
         </SafeAreaView>
       );
     }
